@@ -120,14 +120,10 @@ describe('shared http helpers', () => {
   });
 });
 
-describe('allowance copy matches the pricing ladder', () => {
-  it('uses the board counts written in the homepage pricing', () => {
-    const detail = (id: string) => PRICING.find((tier) => tier.id === id)!.detail;
-    expect(detail('free')).toContain('1 published board');
-    expect(allowanceErrorMessage('ALLOWANCE_EXHAUSTED', 'free')).toContain('1 board per season');
-    expect(detail('gameday')).toContain('up to 5 published boards');
-    expect(allowanceErrorMessage('ALLOWANCE_EXHAUSTED', 'gameday')).toContain('all 5 boards');
-    expect(detail('org')).toContain('up to 50 published boards');
-    expect(allowanceErrorMessage('ALLOWANCE_EXHAUSTED', 'org')).toContain('all 50 boards');
+describe('free public pricing', () => {
+  it('advertises only unrestricted free publication', () => {
+    expect(PRICING).toHaveLength(1);
+    expect(PRICING[0].detail).toContain('Unlimited');
+    expect(PRICING[0].price).toBe('$0');
   });
 });

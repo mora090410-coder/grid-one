@@ -226,7 +226,7 @@ describe('organizer dashboard', () => {
     useContests(rows);
     renderDashboard();
 
-    expect(await screen.findByText('Your boards')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Your boards' })).toBeInTheDocument();
     expect(screen.queryByText('2 of 5 published · Game Day')).not.toBeInTheDocument();
   });
 });
