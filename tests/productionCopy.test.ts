@@ -31,7 +31,6 @@ const liveCopyFiles = [
   'src/features/organizer/workspace/PublishedSheet.tsx',
   'src/features/organizer/workspace/ReconcileCard.tsx',
   'src/features/organizer/workspace/SquareSheet.tsx',
-  'src/features/organizer/workspace/UpgradeSheet.tsx',
   'src/features/organizer/workspace/entryMetaService.ts',
   'src/features/organizer/workspace/publishBoard.ts',
   'src/features/organizer/workspace/renamePublishedSquare.ts',

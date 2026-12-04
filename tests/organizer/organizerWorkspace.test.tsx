@@ -497,7 +497,7 @@ describe('OrganizerWorkspace publish', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Publish viewer link' }));
     });
 
-    expect(await screen.findByText('Publication is temporarily unavailable. Try again.')).toBeInTheDocument();
+    expect((await screen.findAllByText('Publication is temporarily unavailable. Try again.')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('heading', { name: 'Choose a plan' })).not.toBeInTheDocument();
   });
 

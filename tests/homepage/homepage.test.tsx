@@ -15,7 +15,7 @@ describe('Compact cinematic homepage', () => {
     expect(within(hero).getByRole('link', { name: 'Create your free board' })).toHaveAttribute('href', '/create');
     expect(within(hero).getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', '/demo');
     expect(within(hero).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?mode=signin');
-    expect(within(hero).getByText(/First published board free each season/)).toBeInTheDocument();
+    expect(within(hero).getByText(/Free to create, share and publish/)).toBeInTheDocument();
     expect(within(hero).getByText(/No card required/)).toBeInTheDocument();
   });
 
