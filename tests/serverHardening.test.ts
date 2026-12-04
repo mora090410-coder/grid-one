@@ -190,10 +190,10 @@ describe('request bodies are bounded objects', () => {
     expect(JSON.stringify(await response.json())).not.toMatch(/JSON|position|Unexpected/);
   });
 
-  it('returns 400 when a checkout body is null', async () => {
+  it('returns 410 when a retired checkout body is null', async () => {
     mocks.clients.push(authClient());
     const response = await createCheckout({ request: post('https://x.test/api/stripe/create-checkout-session', 'null'), env: { ...env, STRIPE_SECRET_KEY: 'sk' } });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(410);
   });
 });
 
@@ -489,15 +489,9 @@ describe('one season source of truth', () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ season_year: 2027 }));
   });
 
-  it('looks up checkout entitlements in the configured season', async () => {
-    const admin = scriptedAdmin([{ data: { id: ID, owner_id: USER.id, season_year: 2027 }, error: null }, { data: null, error: null }]);
-    mocks.clients.push(authClient(), admin);
-    await createCheckout({
-      request: post('https://x.test/api/stripe/create-checkout-session', JSON.stringify({ contestId: ID, tier: 'gameday' })),
-      env: { ...env, STRIPE_SECRET_KEY: 'sk', STRIPE_GAMEDAY_PRICE_ID: 'price_gameday', PAID_SIGNUP_ENABLED: 'true', GRIDONE_SEASON: '2027' },
-    });
-    expect(admin.calls).toContainEqual(['eq', ['season_year', 2027]]);
-    expect(admin.calls).not.toContainEqual(['eq', ['season_year', 2026]]);
+  it('never queries checkout entitlements in any season', async () => {
+    const response = await createCheckout({ request: post('https://x.test/api/stripe/create-checkout-session', '{}'), env: { ...env, PAID_SIGNUP_ENABLED: 'true', GRIDONE_SEASON: '2027' } });
+    expect(response.status).toBe(410);
   });
 });
 

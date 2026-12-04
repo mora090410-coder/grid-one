@@ -15,7 +15,7 @@ describe('Compact cinematic homepage', () => {
     expect(within(hero).getByRole('link', { name: 'Create your free board' })).toHaveAttribute('href', '/create');
     expect(within(hero).getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', '/demo');
     expect(within(hero).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?mode=signin');
-    expect(within(hero).getByText(/First published board free each season/)).toBeInTheDocument();
+    expect(within(hero).getByText(/Free to create, share and publish/)).toBeInTheDocument();
     expect(within(hero).getByText(/No card required/)).toBeInTheDocument();
   });
 
@@ -77,18 +77,14 @@ describe('Compact cinematic homepage', () => {
 
   it('keeps the canonical three plans and an action beside pricing', () => {
     renderPage();
-    const pricing = screen.getByRole('region', { name: 'Your first board is free.' });
+    const pricing = screen.getByRole('region', { name: 'GridOne is completely free.' });
     const plans = within(pricing).getByRole('region', { name: 'Plans' });
     for (const tier of PRICING) {
       expect(within(plans).getByRole('heading', { name: tier.name })).toBeInTheDocument();
       expect(within(plans).getByText(tier.price, { exact: true })).toBeInTheDocument();
     }
-    expect(plans).toHaveTextContent('1 published board per account per season');
-    expect(plans).toHaveTextContent(/up to 5 published boards in the 2026 season/);
-    expect(plans).toHaveTextContent(/up to 50 published boards/);
-    expect(pricing).toHaveTextContent(/organization naming|organization name/i);
-    expect(pricing).toHaveTextContent(/dashboard/i);
-    expect(pricing).toHaveTextContent(/receipt/i);
+    expect(plans).toHaveTextContent('Unlimited board sharing and publication without payment');
+    expect(plans).not.toHaveTextContent(/\$9\.99|\$79/);
     for (const feature of ['live scores', 'Find my squares', 'what wins next', 'winner emails', 'QR sharing']) expect(pricing).toHaveTextContent(feature);
     expect(within(pricing).getByRole('link', { name: 'Create your free board' })).toHaveAttribute('href', '/create');
   });
@@ -104,8 +100,8 @@ describe('Compact cinematic homepage', () => {
     expect(money).toHaveTextContent(MONEY_BOUNDARY);
     const payment = within(faq).getByText(questions[2]).closest('details')!;
     fireEvent.click(within(payment).getByText(questions[2]));
-    expect(payment).toHaveTextContent(/first shared board each season is free/i);
-    expect(payment).toHaveTextContent(/Each board counts once/i);
+    expect(payment).toHaveTextContent(/completely free/i);
+    expect(payment).toHaveTextContent(/No card or purchase is required/i);
   });
 
   it('opens and closes an FAQ without losing the other questions', () => {
