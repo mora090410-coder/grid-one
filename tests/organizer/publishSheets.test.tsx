@@ -170,7 +170,7 @@ describe('PublishSheet', () => {
     expect(screen.getByText('0 1 2 3 4 5 6 7 8 9')).toBeInTheDocument();
     expect(screen.getByText('9 8 7 6 5 4 3 2 1 0')).toBeInTheDocument();
     expect(screen.getByText('Open squares stay OPEN on the shared board.')).toBeInTheDocument();
-    expect(screen.getByText(/2 of 5 published this season/)).toBeInTheDocument();
+    expect(screen.queryByText(/published this season/)).not.toBeInTheDocument();
 
     const cancel = screen.getByRole('button', { name: 'Cancel' });
     const publish = screen.getByRole('button', { name: 'Publish viewer link' });

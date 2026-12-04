@@ -217,7 +217,7 @@ describe('organizer dashboard', () => {
     links.forEach((link) => expect(link).toHaveAttribute('href', '/create'));
   });
 
-  it('states the published allowance and plan once billing resolves', async () => {
+  it('does not display a commercial plan or allowance', async () => {
     mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'token-1' } } });
     vi.stubGlobal('fetch', vi.fn(async () => ({
       ok: true,
@@ -226,7 +226,8 @@ describe('organizer dashboard', () => {
     useContests(rows);
     renderDashboard();
 
-    expect(await screen.findByText('2 of 5 published · Game Day')).toBeInTheDocument();
+    expect(await screen.findByText('Your boards')).toBeInTheDocument();
+    expect(screen.queryByText('2 of 5 published · Game Day')).not.toBeInTheDocument();
   });
 });
 

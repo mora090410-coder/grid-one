@@ -56,10 +56,9 @@ const Terms: React.FC = () => {
       <section>
         <h2>5. Payments</h2>
         <p>
-          GridOne includes one published board per account per season at no charge. For the 2026 season, the Game Day plan is a one-time $9.99 payment for up to 5 published boards, and the Organization plan is $79 per season for up to 50 published boards and the organization features described at checkout. Payments are processed securely via Stripe.
+          GridOne is free to use. Creating, sharing and publishing boards requires no purchase. Historical payments are handled separately.
         </p>
         <ul>
-          <li>All sales are final once a paid plan has been used to publish a board.</li>
           <li>Viewer access is read-only; organizer edit controls remain tied to the organizer account.</li>
         </ul>
       </section>

@@ -30,7 +30,6 @@ const ShareModal = React.lazy(() => import('./board/ShareModal'));
 import FindSquaresModal from './board/FindSquaresModal';
 import { calculateWinnerHighlights } from '../utils/winnerLogic';
 import { restoreViewerIdentitySelection, selectViewerIdentity, serializeViewerIdentitySelection } from '../src/features/viewer/identity/viewerIdentityModel';
-import { createCheckoutSession } from '../services/stripe';
 import { Base, CapsuleButton, Eyebrow } from '../src/design/primitives';
 
 // Custom Hooks
@@ -43,7 +42,6 @@ import { useGuestSync } from '../src/features/guest/useGuestSync';
 import type { GuestSnapshot } from '../src/features/guest/guestInviteTypes';
 import { subscribeGuestInvalidations } from '../src/features/guest/guestInviteService';
 
-type BillingSummary = { tier: string; used: number; allowance: number };
 
 const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }) => {
     const { shareCode: routeShareCode, boardId: routeBoardId } = useParams<{ shareCode?: string; boardId?: string }>();
@@ -125,7 +123,6 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
     // Owner-only data never loads on a public viewer route.
     const ownerDataPoolId = isCommissionerMode ? activePoolId : null;
     const { entryMetaByIndex, setEntryMetaByIndex, reloadEntries, hasLoadedEntries, isLoading: entriesLoading, error: entriesError } = useContestEntries(ownerDataPoolId);
-    const [billing, setBilling] = useState<BillingSummary | null>(null);
     const [ownedPublicBoardId, setOwnedPublicBoardId] = useState<string | null>(null);
     useEffect(() => {
         let cancelled = false;
@@ -241,32 +238,6 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
         if (urlPoolId) void loadPoolData(urlPoolId);
     }, [loadPoolData, urlPoolId]);
 
-    useEffect(() => {
-        let cancelled = false;
-        setBilling(null);
-        // The plan summary is an organizer-only fact; public viewers never ask for it.
-        if (!ownerDataPoolId) return;
-        void supabase.auth.getSession().then(async ({ data }) => {
-            const token = data.session?.access_token;
-            if (!token) {
-                if (!cancelled) setBilling(null);
-                return;
-            }
-            const response = await fetch('/api/billing/status', {
-                headers: { Authorization: `Bearer ${token}` },
-                cache: 'no-store',
-            });
-            if (!response.ok) {
-                if (!cancelled) setBilling(null);
-                return;
-            }
-            const result = await response.json() as BillingSummary;
-            if (!cancelled) setBilling(result);
-        }).catch(() => {
-            // The board stays usable when the neutral plan summary is unavailable.
-        });
-        return () => { cancelled = true; };
-    }, [ownerDataPoolId]);
 
     useEffect(() => {
         if (!selectionStorageKey || !dataReady || loadingPool || poolError) return;
@@ -439,11 +410,6 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
                         ...current,
                         [meta.cell_index]: meta,
                     }))}
-                    billing={billing}
-                    onCheckout={(tier, organizationName) => {
-                        if (!activePoolId) throw new Error('Save this board before upgrading.');
-                        return createCheckoutSession(activePoolId, tier, organizationName);
-                    }}
                     onApply={(g, b) => { setGame(g); setBoard(b); }}
                     onPublish={handlePublish}
                     onSavePayoutDescriptions={(descriptions) => {
