@@ -37,6 +37,42 @@ describe('FamilyWorkspace', () => {
     expect(JSON.parse(familyCalls(fetcher)[1][1].body)).toEqual({ action: 'edit', revision: 3, changes: [{ index: 12, name: 'Bill W', availability: 'unspecified' }] });
     expect(await screen.findByText('Changes saved.')).toBeInTheDocument();
   });
+  it('opens and saves names against the hosted boolean response without offering unsupported availability edits', async () => {
+    window.location.hash = token;
+    const hosted = { ...record, cells: [
+      { index: 12, name: 'Anthony', available: true },
+      { index: 13, name: 'Bill W', available: false },
+    ] };
+    const fetcher = familyFetcher(http(hosted), http({
+      ...hosted, revision: 4, cells: [{ index: 12, name: 'QA Family Edit', available: false }, hosted.cells[1]],
+    }));
+    vi.stubGlobal('fetch', fetcher);
+    render(<FamilyWorkspace />);
+    await screen.findByRole('heading', { name: 'Your 2 squares' });
+    expect(screen.queryByRole('combobox', { name: /availability/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Clear a name only if the square should be available to buyers again/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Name on square 13'), { target: { value: 'QA Family Edit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Changes saved.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name on square 13')).toHaveValue('QA Family Edit');
+    expect(JSON.parse(familyCalls(fetcher)[1][1].body)).toEqual({
+      action: 'edit', revision: 3, changes: [{ index: 12, name: 'QA Family Edit', availability: 'unspecified' }],
+    });
+  });
+
+  it('does not treat a hosted conflict returned with HTTP 200 as a saved edit', async () => {
+    window.location.hash = token;
+    const hosted = { ...record, cells: [{ index: 12, name: 'Anthony', available: true }] };
+    vi.stubGlobal('fetch', familyFetcher(http(hosted), http({ ...hosted, revision: 4, conflict: true })));
+    render(<FamilyWorkspace />);
+    await screen.findByRole('heading', { name: 'Your 1 square' });
+    fireEvent.change(screen.getByLabelText('Name on square 13'), { target: { value: 'QA Pending' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('board changed');
+    expect(screen.getByLabelText('Name on square 13')).toHaveValue('QA Pending');
+    expect(screen.queryByText('Changes saved.')).not.toBeInTheDocument();
+  });
+
   it('retains typed names after conflicts and requires an explicit reload', async () => {
     window.location.hash = token;
     vi.stubGlobal('fetch', familyFetcher(http(record), http({ error: 'REVISION_CONFLICT' }, { ok: false, status: 409 })));

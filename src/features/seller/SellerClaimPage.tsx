@@ -88,7 +88,9 @@ export default function SellerClaimPage() {
         <p className="g1-big-number">{[...claimed.cells].sort((a,b)=>a-b).map(index=>index+1).join(' · ')}</p>
         <p className="font-ui text-[19px] text-fg">{claimedSquaresText(claimed.cells)} {claimed.cells.length === 1 ? 'is' : 'are'} yours.</p>
         <Glass padding="lg" className="flex flex-col gap-2">
-          <p className="font-ui text-base text-fg">Pay {view.label} however you usually do. GridOne doesn’t handle money.</p>
+          <p className="font-ui text-base text-fg">{view.squarePrice || view.instructions
+            ? `Pay ${view.label} however you usually do. GridOne doesn’t handle money.`
+            : 'If you arranged payment separately, follow up with your seller. GridOne doesn’t handle money.'}</p>
           {view.squarePrice && <p className="font-ui text-base text-fg-2">{view.squarePrice} a square</p>}
           {amountOwed(view.squarePrice, claimed.cells.length) && <p className="font-ui text-base font-semibold text-fg">Total: {amountOwed(view.squarePrice, claimed.cells.length)}</p>}
           {view.instructions && <p className="whitespace-pre-wrap break-words font-ui text-base text-fg-2">{view.instructions}</p>}
@@ -138,7 +140,9 @@ export default function SellerClaimPage() {
           </CapsuleButton>
           <p className="g1-label">Payments stay between people.</p>
           </div>
-          <p className="font-ui text-sm text-fg-2">You pay {view.label} directly. GridOne doesn’t handle money.</p>
+          <p className="font-ui text-sm text-fg-2">{view.squarePrice || view.instructions
+            ? `You pay ${view.label} directly. GridOne doesn’t handle money.`
+            : 'If payment applies, arrange it with your seller. GridOne doesn’t handle money.'}</p>
         </form>}
       </>}
     </main>

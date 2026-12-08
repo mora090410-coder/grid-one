@@ -113,6 +113,22 @@ describe('SellerClaimPage', () => {
     expect(JSON.parse(localStorage.getItem('gridone:find-squares:ABCDEFGH')!)).toEqual({ version: 2, participantId: null, displayName: 'Maria Lopez' });
   });
 
+  it('does not instruct the buyer to pay when no price or payment instructions are set', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(ok({ ...view, squarePrice: null, instructions: null }))
+      .mockResolvedValueOnce(ok({ cells: [61], name: 'QA Buyer', label: 'Anthony', shareCode: 'ABCDEFGH' })));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Pick your squares from Anthony' });
+    expect(screen.getByText('If payment applies, arrange it with your seller. GridOne doesn’t handle money.')).toBeVisible();
+    expect(screen.queryByText('You pay Anthony directly. GridOne doesn’t handle money.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Square 62, open' }));
+    fireEvent.change(screen.getByLabelText('Your name, as it shows on the board'), { target: { value: 'QA Buyer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Claim my square' }));
+    await screen.findByRole('heading', { name: 'You’re on the board' });
+    expect(screen.getByText('If you arranged payment separately, follow up with your seller. GridOne doesn’t handle money.')).toBeVisible();
+    expect(screen.queryByText('Pay Anthony however you usually do. GridOne doesn’t handle money.')).not.toBeInTheDocument();
+  });
+
   it('keeps the name and refreshes squares when someone else got there first', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(ok(view))
