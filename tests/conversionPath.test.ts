@@ -13,7 +13,7 @@ const homepageCorpus = () => [
   'src/features/homepage/sections/Footer.tsx',
 ].map(source).join('\n');
 
-const exactPricing = 'Your first published board is free. Game Day is $9.99 once for up to 5 published boards in the 2026 season. Organization is $79 per season for up to 50 published boards.';
+const exactPricing = 'GridOne is completely free to create, share and publish boards.';
 const exactBoundary = 'GridOne tracks the board. It does not collect square money, hold funds, settle payments, or pay winners.';
 
 describe('public conversion path', () => {
@@ -34,8 +34,7 @@ describe('public conversion path', () => {
       'Public viewer link: viewing only.',
       'that seller’s unsold squares by name until the numbers lock',
       'Private family editing links are separate; payment notes stay private.',
-      'Your first board is free.',
-      'organization naming, shared dashboard, and one organization receipt',
+      'GridOne is completely free.',
       exactBoundary,
     ]) expect(homepage).toContain(copy);
     // The second conversion point must be rendered beside pricing, not just
@@ -48,7 +47,7 @@ describe('public conversion path', () => {
     const requireAuth = source('components/auth/RequireAuth.tsx');
     const login = source('pages/Login.tsx');
     expect(requireAuth).toContain('mode=signup');
-    expect(login).toContain('Start the board now. Your first published board is free, and viewers will not need an account.');
+    expect(login).toContain('Start the board now. GridOne is free, and viewers will not need an account.');
     expect(login).toContain('Create account and start board');
   });
 

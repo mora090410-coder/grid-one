@@ -31,7 +31,6 @@ const liveCopyFiles = [
   'src/features/organizer/workspace/PublishedSheet.tsx',
   'src/features/organizer/workspace/ReconcileCard.tsx',
   'src/features/organizer/workspace/SquareSheet.tsx',
-  'src/features/organizer/workspace/UpgradeSheet.tsx',
   'src/features/organizer/workspace/entryMetaService.ts',
   'src/features/organizer/workspace/publishBoard.ts',
   'src/features/organizer/workspace/renamePublishedSquare.ts',
@@ -49,7 +48,7 @@ const liveCopyFiles = [
   'pages/ForgotPassword.tsx',
   'pages/ResetPassword.tsx',
   'pages/NotFound.tsx',
-  'pages/Paid.tsx',
+  'App.tsx',
   'pages/CreateContest.tsx',
   'pages/Privacy.tsx',
   'pages/Terms.tsx',
@@ -85,10 +84,16 @@ describe('production-facing copy', () => {
     expect(corpus).not.toMatch(/· rev \$\{save\.revision\}/);
   });
 
+  it('does not send loading or legacy checkout-return visitors back to the paid product', () => {
+    const app = readFileSync(resolve(process.cwd(), 'App.tsx'), 'utf8');
+    expect(app).not.toMatch(/First published board free/i);
+    expect(app).toContain('GridOne is completely free');
+    expect(app).toMatch(/path="\/paid" element=\{<Navigate to="\/dashboard" replace \/>\}/);
+  });
+
   it('keeps pricing, no-money, OPEN, and score-trust language exact', () => {
-    expect(corpus).toContain('1 published board per account per season');
-    expect(corpus).toContain('$9.99 once for up to 5 published boards in the 2026 season');
-    expect(corpus).toContain('$79 per season for up to 50 published boards');
+    expect(corpus).toContain('GridOne is completely free');
+    expect(corpus).not.toMatch(/\$(?:9\.99|69\.01|79)(?!\d)/);
     expect(corpus).toContain('does not collect square money, hold funds, settle payments, or pay winners');
     expect(corpus).toContain('OPEN');
     expect(corpus).toContain('source and freshness');
