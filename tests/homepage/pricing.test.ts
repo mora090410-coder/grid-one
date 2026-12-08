@@ -3,13 +3,10 @@ import { MONEY_BOUNDARY, PRICING, PRICING_SENTENCE } from '../../src/features/ho
 import { DEMO_LABEL, demoBoard, demoLive, demoWinnerNow, demoWinnerSquares } from '../../src/features/homepage/demoData';
 
 describe('pricing', () => {
-  it('carries the three live tiers with exact detail strings', () => {
-    expect(PRICING.map((t) => t.id)).toEqual(['free', 'gameday', 'org']);
-    expect(PRICING[0].detail).toBe('1 published board per account per season');
-    expect(PRICING[1].detail).toBe('$9.99 once for up to 5 published boards in the 2026 season');
-    expect(PRICING[2].detail).toContain('$79 per season for up to 50 published boards');
-    expect(PRICING[2].detail).toContain('organization naming, shared dashboard, and one organization receipt');
-    expect(PRICING_SENTENCE).toBe('Your first published board is free. Game Day is $9.99 once for up to 5 published boards in the 2026 season. Organization is $79 per season for up to 50 published boards.');
+  it('advertises a single free offer', () => {
+    expect(PRICING.map(t => t.id)).toEqual(['free']);
+    expect(PRICING[0].price).toBe('$0');
+    expect(PRICING_SENTENCE).toContain('completely free');
     expect(MONEY_BOUNDARY).toBe('GridOne tracks the board. It does not collect square money, hold funds, settle payments, or pay winners.');
   });
 });

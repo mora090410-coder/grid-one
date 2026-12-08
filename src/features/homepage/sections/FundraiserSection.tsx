@@ -28,7 +28,7 @@ export function FundraiserSection() {
           <p id="fundraiser-math-heading" className="editorial-kicker">Example, not a promise</p>
           <dl>
             {rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-            <div className="is-total"><dt>What GridOne costs for all of them</dt><dd>$79</dd></div>
+            <div className="is-total"><dt>What GridOne costs for all of them</dt><dd>$0</dd></div>
           </dl>
           <p>You set the price per square, collect the money your way and decide the payouts. GridOne never touches it and never takes a cut.</p>
         </Reveal>

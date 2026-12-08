@@ -484,7 +484,7 @@ describe('OrganizerWorkspace publish', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the plan sheet when the account is out of published boards', async () => {
+  it('does not offer checkout when an old server returns a commercial error', async () => {
     (global.fetch as any).mockResolvedValue({
       ok: false,
       status: 402,
@@ -497,8 +497,8 @@ describe('OrganizerWorkspace publish', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Publish viewer link' }));
     });
 
-    expect(await screen.findByRole('heading', { name: 'Choose a plan' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue to \$9\.99 checkout/ })).toBeInTheDocument();
+    expect((await screen.findAllByText('Publication is temporarily unavailable. Try again.')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { name: 'Choose a plan' })).not.toBeInTheDocument();
   });
 
   it('keeps the published sheet on screen through a reload that flips isPublished', async () => {

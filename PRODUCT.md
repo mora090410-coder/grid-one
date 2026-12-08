@@ -4,7 +4,7 @@
 
 ## Platform
 
-Responsive web application. React 19 + Vite on Cloudflare Pages, Cloudflare Pages Functions for the API, two one-minute Cloudflare cron Workers, Supabase Postgres with Row Level Security, Stripe Checkout, server-side ESPN scoring, server-side Gemini OCR for paper-board import, and transactional email through Resend.
+Responsive web application. React 19 + Vite on Cloudflare Pages, Cloudflare Pages Functions for the API, two one-minute Cloudflare cron Workers, Supabase Postgres with Row Level Security, server-side ESPN scoring, server-side Gemini OCR for paper-board import, and transactional email through Resend.
 
 ## Product
 
@@ -90,15 +90,10 @@ These are arithmetic outcomes, never probabilities, betting advice, or predictio
 
 ## Commercial model
 
-The ladder is written once, in `src/features/homepage/pricing.ts`. Change it there, in Stripe, and nowhere else.
-
-- Building, editing, and previewing unlimited draft boards are free.
-- The Free tier includes **1 published board per account per season**.
-- The **Game Day** tier is **$9.99 once** for up to 5 published boards in the 2026 season.
-- The **Organization** tier is **$79 per season** for up to 50 published boards, an organization name on each board, one dashboard for all organization boards, and one receipt with the organization name.
-- Organization can be purchased directly from a saved board at any time, including before free allowance is used. An eligible verified paid same-account/same-season $9.99 Game Day purchase is credited on upgrade ($69.01 net); grants and refunded/disputed sources do not qualify. Migration 038 reserves credit once and reconciles both supporting payments; direct purchase and upgrade provide 50 TOTAL boards, not 55. The organizer's Season plans action is available before allowance exhaustion. The authenticated payment-return page provides the organization-named GridOne receipt from canonical paid order data; actual processor receipt/email delivery remains a separate operational acceptance gate.
-- First sharing reserves one board from the same seasonal allowance; finalizing that board never counts twice. Shared boards cannot be deleted to reclaim their allowance or break team links.
-- Payment gates published-board count only. Every published board includes live scores, scenarios, Find my squares, winner emails, and QR sharing.
+- GridOne is completely free. Create, edit, share and publish without commercial board limits or payment.
+- Shared boards retain their identity and cannot be deleted through draft deletion.
+- Every published board includes live scores, scenarios, Find my squares, winner emails and QR sharing.
+- Historical billing records remain protected for reconciliation; no new checkout is permitted.
 - "100 viewers" is a tested capacity target, not a hard gate or marketing guarantee.
 
 ## Public and private boundaries

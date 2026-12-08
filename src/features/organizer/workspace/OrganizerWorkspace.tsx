@@ -75,7 +75,6 @@ import PayoutRulesCard from './PayoutRulesCard';
 import BoardToolsCard from './BoardToolsCard';
 import PreviewSheet from './PreviewSheet';
 import PublishSheet from './PublishSheet';
-import UpgradeSheet from './UpgradeSheet';
 import PublishedSheet from './PublishedSheet';
 import SharePanel from './gameday/SharePanel';
 import ScoreAuthorityCard from './gameday/ScoreAuthorityCard';
@@ -146,8 +145,6 @@ export default function OrganizerWorkspace({
   revision,
   entryMeta,
   onEntryMetaChange,
-  billing,
-  onCheckout,
   onApply,
   onPublish,
   onSavePayoutDescriptions,
@@ -226,9 +223,6 @@ export default function OrganizerWorkspace({
   // The server refused to lock names the organizer has not seen. Only a
   // reload clears it; publishing again would hit the same conflict.
   const [publishConflict, setPublishConflict] = useState(false);
-  const [upgradeTier, setUpgradeTier] = useState<'gameday' | 'org' | null>(null);
-  const [upgradeError, setUpgradeError] = useState<string | null>(null);
-  const [organizationName, setOrganizationName] = useState('');
   const [published, setPublished] = useState<PublishedBoard | null>(null);
   const [publishedOpen, setPublishedOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -415,8 +409,6 @@ export default function OrganizerWorkspace({
       setShareOpen(false);
       setNote('Your board is shared. Keep assigning squares here. Everyone sees updates at the same link.');
     } catch (error) {
-      const upgradeTo = (error as { upgradeTo?: 'gameday' | 'org' })?.upgradeTo;
-      if (upgradeTo) { setShareOpen(false); setUpgradeTier(upgradeTo); }
       setShareError(error instanceof Error ? error.message : 'Sharing failed. Try again.');
     } finally { setSharePending(false); }
   };
@@ -583,12 +575,7 @@ export default function OrganizerWorkspace({
         allowOpenSquares: board.allowOpenSquares === true && openCount > 0,
         revision: flushed.revision,
       });
-      if (!result.published) {
-        setPublishOpen(false);
-        setUpgradeError(result.message || null);
-        setUpgradeTier(result.upgradeTo);
-        return;
-      }
+      if (!result.published) throw new Error('Publication is temporarily unavailable. Try again.');
       setPublished(result);
       setPublishOpen(false);
       setPublishedOpen(true);
@@ -627,15 +614,6 @@ export default function OrganizerWorkspace({
     }
   };
 
-  const checkout = async () => {
-    if (!upgradeTier) return;
-    setUpgradeError(null);
-    try {
-      await onCheckout?.(upgradeTier, upgradeTier === 'org' ? organizationName.trim() : undefined);
-    } catch (error: any) {
-      setUpgradeError(error?.message || 'Checkout could not be started.');
-    }
-  };
 
   /**
    * Published boards take one of two routes out of the square sheet: a late
@@ -774,7 +752,7 @@ export default function OrganizerWorkspace({
     canRefresh: () => saveState.status === 'clean'
       && !familyBusy && !paymentBusy && !paymentsOpen && !rangeBusy && privateWritesPending === 0 && !privateNotesUncertain
       && !payouts.pending && selectedSquare === null && !drawRequested && !drawPreview
-      && !previewOpen && !publishOpen && !shareOpen && upgradeTier === null && panel === null,
+      && !previewOpen && !publishOpen && !shareOpen && panel === null,
     refresh: async () => { await onReload?.({ background: true }); },
   });
 
@@ -857,8 +835,7 @@ export default function OrganizerWorkspace({
       onRetry={() => void retry()}
       onReload={() => void reloadLatest()}
       onLogout={onLogout}
-      actions={<><CapsuleButton variant="quiet" onClick={event => { event.currentTarget.focus(); openPayments(); }}>Payments</CapsuleButton>
-        {onCheckout && billing?.tier !== 'org' && <CapsuleButton variant="quiet" onClick={() => leaveTaskFor(() => { setUpgradeError(null); setUpgradeTier('org'); })}>Season plans</CapsuleButton>}</>}
+      actions={<><CapsuleButton variant="quiet" onClick={event => { event.currentTarget.focus(); openPayments(); }}>Payments</CapsuleButton></>}
     />
 
     </div>
@@ -919,7 +896,6 @@ export default function OrganizerWorkspace({
         onClose={() => setPublishOpen(false)}
         game={game}
         board={board}
-        allowance={billing}
         pending={publishPending}
         error={publishError ?? (publishBlocked ? blockerMessage(firstBlocker) ?? null : null)}
         disabled={!axesCommitted || conflicted || publishPending || publishBlocked || publishConflict}
@@ -927,17 +903,6 @@ export default function OrganizerWorkspace({
         onReload={publishConflict ? () => void reloadAfterPublishConflict() : undefined}
       />
 
-      <UpgradeSheet
-        open={upgradeTier !== null}
-        tier={upgradeTier ?? 'gameday'}
-        onTierChange={setUpgradeTier}
-        allowGameDay={billing?.tier !== 'gameday' && billing?.tier !== 'org'}
-        error={upgradeError}
-        organizationName={organizationName}
-        onOrganizationNameChange={setOrganizationName}
-        onClose={() => setUpgradeTier(null)}
-        onCheckout={() => void checkout()}
-      />
 
       <PublishedSheet
         open={publishedOpen && published !== null}
