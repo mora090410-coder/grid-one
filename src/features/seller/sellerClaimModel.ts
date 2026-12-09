@@ -1,3 +1,4 @@
+import { squarePriceInCents } from '../../../utils/squarePrice';
 /** Pure rules for the public seller-link page. Components render; this decides. */
 import { serializeViewerIdentitySelection } from '../viewer/identity/viewerIdentityModel';
 
@@ -82,8 +83,8 @@ export const gameLine = (view: Pick<SellerView, 'sideTeamName' | 'topTeamName' |
 
 /** "$20" x 2 -> "$40". Only for plain dollar amounts; anything else is left to the seller. */
 export const amountOwed = (squarePrice: string | null, count: number): string | null => {
-  const match = squarePrice?.trim().match(/^\$\s?(\d{1,5})(?:\.(\d{2}))?$/);
-  if (!match || count < 1) return null;
-  const cents = (Number(match[1]) * 100 + Number(match[2] ?? 0)) * count;
+  const unitCents = squarePriceInCents(squarePrice);
+  if (!unitCents || count < 1) return null;
+  const cents = unitCents * count;
   return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
 };

@@ -1,3 +1,4 @@
+import { formatKickoff } from './formatKickoff';
 import { BoardData, GameState } from '../types';
 import { getAxisForQuarter } from './winnerLogic';
 import { QUARTER_LABELS, type QuarterAxisKey } from './quarterAxes';
@@ -125,7 +126,7 @@ const drawHeader = (ctx: CanvasRenderingContext2D, game: GameState, mode: 'owner
   ctx.fillStyle = PALETTE.cardinal;
   ctx.fillText(matchup, centerX, PAD + 96);
 
-  const subtitle = [game.dates, game.meta].filter(Boolean).join('  ·  ');
+  const subtitle = [formatKickoff(game), game.meta].filter(Boolean).join('  ·  ');
   if (subtitle) {
     ctx.font = font(20, 'normal');
     ctx.fillStyle = PALETTE.ink;

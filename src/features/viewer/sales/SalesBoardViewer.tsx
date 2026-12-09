@@ -1,4 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { formatKickoff } from '../../../../utils/formatKickoff';
+import { hasPositiveSquarePrice } from '../../../../utils/squarePrice';
 import type { BoardData, GameState } from '../../../../types';
 import { salesCells, matchesSalesCell } from './salesBoardModel';
 import { Base, CapsuleButton, Eyebrow, Glass } from '../../../design/primitives';
@@ -36,6 +38,8 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
   const matches = (cell: typeof cells[number]) => (!availableOnly || !held.has(cell.index))
     && matchesSalesCell(cell, { family: visibleFamily, blankOnly, availableOnly, query: search });
   const details = cells.filter(matches);
+  const kickoff = formatKickoff(game);
+  const hasPrice = hasPositiveSquarePrice(board.participation?.squarePrice);
   const named = cells.filter(cell => !cell.blank).length;
   const selected = cells[focused];
   const timestamp = updatedAt ? new Date(updatedAt) : null;
@@ -67,7 +71,7 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
             {organizerHref && <a href={organizerHref} className="inline-flex min-h-11 items-center rounded-control px-3 font-ui text-sm text-fg underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action">Manage board</a>}
           </div>
           <h1 className="font-display text-[40px] leading-none text-fg md:text-[56px]">{game.title || 'GridOne board'}</h1>
-          <p className="font-ui text-base text-fg-2">{game.leftName || game.leftAbbr} at {game.topName || game.topAbbr}{game.dates ? ` · ${game.dates}` : ''}</p>
+          <p className="font-ui text-base text-fg-2">{game.leftName || game.leftAbbr} at {game.topName || game.topAbbr}{kickoff ? ` · ${kickoff}` : ''}</p>
           {board.participation?.purpose && <p className="max-w-2xl whitespace-pre-wrap break-words font-ui text-lg text-fg">{board.participation.purpose}</p>}
           {board.participation?.squarePrice && <p className="font-ui text-lg text-fg">{board.participation.squarePrice} per square</p>}
           <div className="flex flex-col gap-1">
@@ -77,7 +81,7 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
             <CapsuleButton aria-expanded={joining} aria-controls="joining-instructions" onClick={() => setJoining(value => !value)}>How to join</CapsuleButton>
             {joining && <div id="joining-instructions" className="mt-3 max-w-2xl whitespace-pre-wrap break-words rounded-control border border-hairline bg-panel p-4 font-ui text-base text-fg">{board.participation?.instructions || 'Want a square? Text the person who sent you this link with the numbers you want. They’ll add your name.'}</div>}
           </div>
-          <p className="font-ui text-sm text-fg-2">A square is yours once they add your name. You pay them directly, not through GridOne.</p>
+          <p className="font-ui text-sm text-fg-2">A square is yours once they add your name.{hasPrice && ' You pay them directly, not through GridOne.'}</p>
         </header>
 
         <Glass padding="lg" className="flex flex-wrap items-center justify-between gap-4">

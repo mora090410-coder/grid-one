@@ -82,7 +82,7 @@ describe('SalesBoardViewer', () => {
     expect(screen.getByText('99 blank squares')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'How to join' }));
     expect(screen.getByText(/Text the person who sent you this link/)).toBeInTheDocument();
-    expect(screen.getByText('A square is yours once they add your name. You pay them directly, not through GridOne.')).toBeInTheDocument();
+    expect(screen.getByText('A square is yours once they add your name.')).toBeInTheDocument();
     expect(screen.queryByText(/sold/i)).not.toBeInTheDocument();
   });
 
@@ -122,5 +122,30 @@ describe('SalesBoardViewer', () => {
     expect(within(details).queryByText('Square 1')).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('gridcell')[0]);
     expect(screen.getByRole('status', { name: 'Selected square' })).toHaveTextContent('Guest selecting · temporarily held');
+  });
+});
+
+describe('production selling board regressions', () => {
+  it('formats the kickoff instant instead of rendering the compatibility UTC date', () => {
+    const kickoffAt = '2026-12-11T01:15:00Z';
+    render(<SalesBoardViewer game={{ ...INITIAL_GAME, dates: '2026-12-11', kickoffAt }} board={fixture()} />);
+    const expected = new Intl.DateTimeFormat(undefined, {
+      weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+    }).format(new Date(kickoffAt));
+    expect(screen.getByText(`Bears at Packers · ${expected}`)).toBeVisible();
+    expect(screen.queryByText(/2026-12-11/)).not.toBeInTheDocument();
+  });
+
+  it.each([undefined, '', '$0.00'])('does not direct payment when square price is %s', squarePrice => {
+    render(<SalesBoardViewer game={INITIAL_GAME} board={{ ...fixture(), participation: { squarePrice, instructions: 'Text your family to join.' } }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'How to join' }));
+    expect(screen.getByText('Text your family to join.')).toBeVisible();
+    expect(screen.queryByText(/you pay them directly/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps an organizer-specified positive price and the off-platform boundary', () => {
+    render(<SalesBoardViewer game={INITIAL_GAME} board={{ ...fixture(), participation: { squarePrice: '$5' } }} />);
+    expect(screen.getByText('$5 per square')).toBeVisible();
+    expect(screen.getByText(/you pay them directly, not through GridOne/i)).toBeVisible();
   });
 });
