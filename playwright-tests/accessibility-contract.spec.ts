@@ -347,6 +347,8 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
 
   test('representative public controls have visible focus and 44 by 44 geometry', async ({ page }) => {
     await page.goto('/');
+    // Enter keyboard modality before programmatically reaching each target.
+    await page.keyboard.press('Tab');
     const footerLinks = page.getByRole('contentinfo').getByRole('link');
     await expect(footerLinks).toHaveCount(6);
     for (const control of [
@@ -361,7 +363,7 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
       expect(box?.width, `${label} target width`).toBeGreaterThanOrEqual(44);
       await expectTouchTarget(control);
       await control.focus();
-      await expect(control).toBeFocused();
+      await expect(control.and(page.locator(':focus-visible'))).toBeFocused();
       await expect.poll(() => control.evaluate((element) => {
         const style = getComputedStyle(element);
         return [style.outlineStyle, style.outlineWidth, style.boxShadow].join('|');
@@ -511,7 +513,8 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
     await expect(publish).toContainText('Side axis');
     await expect(publish).toContainText('What becomes public');
     await expect(publish).toContainText('What remains private');
-    await expect(publish).toContainText('0 of 1 published this season · Free');
+    // Free publishing must not surface a legacy allowance or upsell.
+    await expect(publish).not.toContainText(/published this season|choose a plan|checkout/i);
     await expect(publish.getByRole('button', { name: 'Publish viewer link' })).toBeEnabled();
 
     await cancel.click();

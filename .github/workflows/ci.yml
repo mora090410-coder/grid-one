@@ -48,6 +48,13 @@ jobs:
       - name: Design lint
         run: npm run design:lint
 
+      - name: Chromium browser regression suite
+        run: |
+          npx playwright install --with-deps chromium
+          VITE_SUPABASE_URL=https://gridone-test.supabase.invalid VITE_SUPABASE_ANON_KEY=playwright-test-anon-key npm run build
+          PLAYWRIGHT_BUILT_UI=1 npx playwright test --project=chromium --workers=2 --grep-invert @dev-harness
+          npx playwright test --project=chromium --workers=2 --grep @dev-harness
+
       # Integration tests start disposable Postgres containers and apply the
       # migrations in this repo. They do not use production credentials and
       # they do not talk to the production Supabase project.

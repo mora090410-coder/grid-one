@@ -24,9 +24,9 @@ describe('score-test mode surfaces', () => {
   it('uses an unmissable synthetic-data warning that states email is disabled', () => {
     render(<SyntheticScoreTestBanner />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('SYNTHETIC SCORE TEST');
-    expect(screen.getByRole('alert')).toHaveTextContent('not a live result');
-    expect(screen.getByRole('alert')).toHaveTextContent(/winner and correction emails are disabled/i);
+    expect(screen.getByRole('alert')).toHaveTextContent('GAME REPLAY');
+    expect(screen.getByRole('alert')).toHaveTextContent('has already ended');
+    expect(screen.getByRole('alert')).toHaveTextContent(/this board won’t send winner emails/i);
   });
 
   it('mounts the warning above both viewer and organizer board branches', () => {

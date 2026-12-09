@@ -119,7 +119,7 @@ test('organizer modal closes explicitly and remains usable in forced colors', as
   await page.screenshot({ path: `${evidence}/organizer-forced-colors.png` });
 });
 
-test('assignment reading sweeps on genuine prop changes; merge retracts without delay', async ({ page }, info) => {
+test('assignment reading sweeps on genuine prop changes; merge retracts without delay', { tag: "@dev-harness" }, async ({ page }, info) => {
   await installOrganizerBoard(page);
   await page.goto(`/boards/${boardId}`);
   const reading = await page.evaluate(async () => {

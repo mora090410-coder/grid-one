@@ -221,8 +221,8 @@ const CreateContest: React.FC = () => {
 
                     {scoreTestMode && (
                         <Glass role="status" className="flex flex-col gap-1">
-                            <p className="font-ui text-[15px] font-semibold text-fg">Completed-game score test</p>
-                            <p className="font-ui text-[14px] text-fg-2">This test mode shows only the five most recent final games.</p>
+                            <p className="font-ui text-[15px] font-semibold text-fg">Replay a completed game</p>
+                            <p className="font-ui text-[14px] text-fg-2">Choose from the five most recent completed games.</p>
                         </Glass>
                     )}
 

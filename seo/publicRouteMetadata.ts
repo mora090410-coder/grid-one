@@ -115,8 +115,8 @@ export const PUBLIC_ROUTE_METADATA: PublicRouteMetadata[] = [
   ),
   websiteRoute(
     '/paid',
-    'Checkout status | GridOne',
-    'Confirming your GridOne plan payment and published-board allowance.',
+    'Your boards | GridOne',
+    'Open your GridOne dashboard to find and manage your boards.',
     { noIndex: true },
   ),
   websiteRoute(

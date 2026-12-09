@@ -417,7 +417,7 @@ describe('OrganizerWorkspace publish', () => {
     });
     renderWorkspace({ board: drawnBoard(100), onPublish: onPublish as any });
 
-    fireEvent.click(screen.getByRole('button', { name: `Square 1, assigned to ${NAMES[0]}` }));
+    fireEvent.click(screen.getByLabelText(`Square 1, assigned to ${NAMES[0]}`, { selector: 'button' }));
     fireEvent.change(screen.getByLabelText('Name on the board'), { target: { value: 'Dana P.' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -425,7 +425,7 @@ describe('OrganizerWorkspace publish', () => {
 
     await openPublishSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Publish viewer link' }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Publish viewer link' })).getByRole('button', { name: 'Publish viewer link' }));
     });
 
     expect(await screen.findByText('Publish blocked. Reload or save the latest clean draft before publishing.')).toBeInTheDocument();
@@ -545,7 +545,7 @@ describe('OrganizerWorkspace publish', () => {
     fireEvent.blur(screen.getByLabelText('Board name'));
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Publish viewer link' }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Publish viewer link' })).getByRole('button', { name: 'Publish viewer link' }));
     });
     expect(onPublish).toHaveBeenCalledTimes(1);
     expect(global.fetch).not.toHaveBeenCalled();
@@ -1167,13 +1167,13 @@ it('allocates a block and preserves its original responsibility when display nam
   const { onApply } = renderWorkspace();
   expect(screen.queryByRole('textbox', { name: 'Paste names' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', {name: 'Select squares'}));
-  fireEvent.click(screen.getByRole('button', {name: 'Square 1, unassigned'}));
-  fireEvent.click(screen.getByRole('button', {name: 'Square 2, unassigned'}));
+  fireEvent.click(screen.getByLabelText('Square 1, unassigned', { selector: 'button' }));
+  fireEvent.click(screen.getByLabelText('Square 2, unassigned', { selector: 'button' }));
   fireEvent.change(screen.getByLabelText('Name for these squares'), {target: {value: 'Mora family'}});
   await act(async () => { fireEvent.click(screen.getByRole('button', {name: 'Apply to 2'})); });
   await waitFor(() => expect(lastBoard(onApply).allocationLabels?.[0]).toBe('Mora family'));
   expect(lastBoard(onApply).squares[0]).toEqual(['Mora family']);
-  fireEvent.click(screen.getByRole('button', {name: 'Square 1, assigned to Mora family, allocated to Mora family'}));
+  fireEvent.click(screen.getByLabelText('Square 1, assigned to Mora family, allocated to Mora family', { selector: 'button' }));
   fireEvent.change(screen.getByLabelText('Name for these squares'), {target: {value: 'Mike M'}});
   await act(async () => { fireEvent.click(screen.getByRole('button', {name: 'Apply to 1'})); });
   await waitFor(() => expect(lastBoard(onApply).squares[0]).toEqual(['Mike M']));

@@ -45,6 +45,9 @@ for (const width of [1440, 320]) {
 for (const width of [1440, 390, 320]) {
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`rebuild evidence at ${width}px, motion ${reducedMotion}`, async ({ page }, testInfo) => {
+      // Each case intentionally runs six or seven full-page axe scans and screenshots.
+      // Give that batch its own budget; leave individual interaction and assertion limits intact.
+      test.setTimeout(90_000);
       await mkdir(evidence, { recursive: true });
       await page.setViewportSize({ width, height: 1000 });
       await page.emulateMedia({ reducedMotion });

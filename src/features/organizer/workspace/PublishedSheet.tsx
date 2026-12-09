@@ -32,7 +32,7 @@ export default function PublishedSheet({ open, shareUrl, onClose, onOpenViewer, 
     <Sheet open={open} onClose={onClose} title="Published">
       <div className="flex flex-col items-center gap-4">
         <Glass as="div" padding="md" className="bg-white">
-          <QRCodeSVG value={shareUrl} size={160} />
+          <QRCodeSVG value={shareUrl} size={160} aria-label="Public board QR code" />
         </Glass>
         <div className="flex items-center gap-3 w-full">
           <div className="flex-1 font-mono text-[13px] text-fg-2 truncate">{shareUrl}</div>

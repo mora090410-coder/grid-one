@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import type { BoardData, GameState, LiveGameData, PendingMilestone } from '../../../../types';
 import { DigitFlow, Eyebrow, Glass, Numeral } from '../../../design/primitives';
-import { buildViewerScoreModel } from './viewerScoreModel';
+import { buildViewerScoreModel, isBeforeViewerKickoff } from './viewerScoreModel';
+import { formatKickoff } from '../../../../utils/formatKickoff';
 import { playersForDigits, quarterForLive, squareIndexForDigits } from '../scenarios/scenarioModel';
 import { hasValidAxes } from '../../../../utils/boardValidation';
 import { milestoneLabel } from '../milestones/milestoneViewModel';
@@ -39,6 +40,9 @@ const ScoreInstrument: React.FC<ScoreInstrumentProps> = ({ identityAction, glanc
   const sourceScore = buildViewerScoreModel({ live, liveStatus, isSynced });
   const score = simulated ? { ...sourceScore, authority: { ...sourceScore.authority, label: 'Sample game', detail: 'Simulated score · not a live feed' }, freshness: 'Simulated', pollingText: 'Example only · scores do not update' } : sourceScore;
   const Heading = headingLevel;
+  const beforeKickoff = !simulated && isBeforeViewerKickoff(game.kickoffAt, live);
+  const quietLabel = beforeKickoff ? 'Not started' : !live && liveStatus.startsWith('MANUAL') ? 'Waiting for organizer score' : null;
+  const kickoff = formatKickoff({ ...game, dates: /^\d{4}-\d{2}-\d{2}$/.test(game.dates || '') ? '' : game.dates });
   const quarter = quarterForLive(live);
   const pending = pendingMilestones.find(item => item.milestone === (quarter === 'Final' ? 'FINAL' : quarter));
   const currentNames = live ? playersForDigits(board, live.topScore % 10, live.leftScore % 10, quarter) : [];
@@ -77,14 +81,14 @@ const ScoreInstrument: React.FC<ScoreInstrumentProps> = ({ identityAction, glanc
           <span className="flex items-center gap-1.5 min-w-0"><TeamStripe abbr={game.leftAbbr} /><span className="min-w-0 break-words"><Eyebrow>{game.leftName || leftLabel}</Eyebrow></span></span>
           {live ? <Numeral value={live.leftScore} size="lg" label={`${game.leftName || leftLabel} ${live.leftScore}`} /> : <span role="img" aria-label={`${game.leftName || leftLabel} score not yet available`} className="font-mono text-[36px] text-fg-3">—</span>}
         </div>
-        <span className="g1-viewer-period font-mono text-[13px] text-fg-3 pb-2">{score.periodLabel}</span>
+        <span role={!live || beforeKickoff ? 'status' : undefined} className="g1-viewer-period font-mono text-[13px] text-fg-3 pb-2">{quietLabel || score.periodLabel}</span>
         <div className="flex flex-col items-end gap-2 min-w-0 text-right">
           <span className="flex items-center justify-end gap-1.5 min-w-0"><span className="min-w-0 break-words"><Eyebrow>{game.topName || topLabel}</Eyebrow></span><TeamStripe abbr={game.topAbbr} /></span>
           {live ? <Numeral value={live.topScore} size="lg" label={`${game.topName || topLabel} ${live.topScore}`} /> : <span role="img" aria-label={`${game.topName || topLabel} score not yet available`} className="font-mono text-[36px] text-fg-3">—</span>}
         </div>
       </Glass>
   );
-  const context = (
+  const context = (live && !beforeKickoff) || simulated ? (
       <div className="g1-score-context flex flex-col gap-1 font-ui text-[15px] text-fg">
         <div role="status" aria-live="polite" aria-atomic="true">
         <p className={showedPersonal && winsNow ? 'sr-only' : undefined}>{live?.state === 'post' ? 'Final score matches:' : score.authority.tone === 'stale' ? 'Last-known score matches:' : 'Currently matching:'} <strong className="font-medium">{!hasValidAxes(board) ? 'Numbers need review' : live && live.state !== 'pre' ? shortName(currentNames, 'Open square') : 'Waiting for score'}</strong></p>
@@ -96,7 +100,7 @@ const ScoreInstrument: React.FC<ScoreInstrumentProps> = ({ identityAction, glanc
         {score.phaseDetail && <p className="text-fg-3">{score.phaseDetail}</p>}
         {live?.warning && <p className="font-medium text-fg">{live.warning}</p>}
       </div>
-  );
+  ) : null;
 
   return (
     <section className={`flex flex-col gap-4${liquid ? ' g1-score-section g1-score-section--glance' : ''}`} aria-labelledby="viewer-score-title">
@@ -104,7 +108,7 @@ const ScoreInstrument: React.FC<ScoreInstrumentProps> = ({ identityAction, glanc
         {simulated ? <div className="g1-viewer-sample">
           <span>Sample board — not a live game</span>
           <p>Sample game · January 18, 2026</p>
-        </div> : <Eyebrow>{game.dates || 'Game date pending'}</Eyebrow>}
+        </div> : <Eyebrow>{kickoff || 'Kickoff time unavailable'}</Eyebrow>}
         <Heading id="viewer-score-title" className="font-display text-[34px] leading-[1.05] text-fg">{game.title || 'Football squares'}</Heading>
         <p className="font-ui text-[15px] text-fg-2">{leftLabel} at {topLabel}</p>
       </div>

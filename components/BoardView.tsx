@@ -33,7 +33,7 @@ import { restoreViewerIdentitySelection, selectViewerIdentity, serializeViewerId
 import { Base, CapsuleButton, Eyebrow } from '../src/design/primitives';
 
 // Custom Hooks
-import { usePoolData, INITIAL_GAME } from '../hooks/usePoolData';
+import { usePoolData } from '../hooks/usePoolData';
 import { useLiveScoring } from '../hooks/useLiveScoring';
 import { useAuth } from '../hooks/useAuth';
 import { useBoardActions } from '../hooks/useBoardActions';
@@ -47,18 +47,23 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
     const { shareCode: routeShareCode, boardId: routeBoardId } = useParams<{ shareCode?: string; boardId?: string }>();
     const searchParams = new URLSearchParams(window.location.search);
     const legacyPoolId = searchParams.get('poolId');
-    const urlPoolId = routeBoardId || routeShareCode || legacyPoolId;
+    const urlPoolId = demoMode ? undefined : (routeBoardId || routeShareCode || legacyPoolId);
     const forceAdmin = searchParams.get('forceAdmin') === 'true';
     const navigate = useNavigate();
 
     // 1. Data Hooks
     const poolData = usePoolData();
     const {
-        game, setGame, board, setBoard, activePoolId, setActivePoolId, shareCode,
+        game: savedGame, setGame, board: savedBoard, setBoard, activePoolId, setActivePoolId, shareCode,
         ownerId, loadingPool, dataReady, loadPoolData, error: poolError, revision,
         isActivated, isLocked, isPublished, isShared, updatedAt, refreshing, refreshError, shareBoard, winnerHistory, pendingMilestones,
         notificationDeliveryIssues, updatePool, updatePayoutDescriptions, updatePublishedOpenSquares, publishPool
     } = poolData;
+
+    // The sample is fully known before the first viewer render. Do not seed
+    // a blank pool in an effect or let a real-board URL influence the sample.
+    const game = demoMode ? demoGame : savedGame;
+    const board = demoMode ? demoBoard : savedBoard;
 
     const auth = useAuth();
     const isOwner = Boolean(auth.user && ownerId && auth.user.id === ownerId);
@@ -70,16 +75,19 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
         loadingPool,
         scoringBoardRef,
         winnerHistory,
-        boardServicesEnabled,
+        !demoMode && boardServicesEnabled,
         pendingMilestones,
     );
     const {
-        liveData,
-        liveStatus,
-        isSynced,
+        liveData: boardLiveData,
+        liveStatus: boardLiveStatus,
+        isSynced: boardIsSynced,
         winnerHistory: liveWinnerHistory,
         pendingMilestones: livePendingMilestones,
     } = liveScoring;
+    const liveData = demoMode ? demoLive : boardLiveData;
+    const liveStatus = demoMode ? 'Sample score' : boardLiveStatus;
+    const isSynced = demoMode || boardIsSynced;
 
     const requiresAuthForRoute = !demoMode && Boolean(
         routeBoardId || forceAdmin || (legacyPoolId && legacyPoolId.length > 8),
@@ -216,24 +224,6 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
     } : board;
 
     // 5. Effects
-    useEffect(() => {
-        if (demoMode) {
-            // One sample everywhere: the homepage's Lincoln Softball board.
-            const { retrievedAt: _sampleTime, ...sampleScore } = demoLive;
-            setBoard(demoBoard);
-            setGame({
-                ...INITIAL_GAME,
-                ...demoGame,
-                scoreSnapshot: {
-                    ...sampleScore,
-                    retrievedAt: new Date().toISOString(),
-                    staleAfter: new Date(Date.now() + 3_600_000).toISOString(),
-                    freshness: 'fresh',
-                },
-            });
-        }
-    }, [demoMode, setBoard, setGame]);
-
     useEffect(() => {
         if (urlPoolId) void loadPoolData(urlPoolId);
     }, [loadPoolData, urlPoolId]);

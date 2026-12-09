@@ -44,12 +44,12 @@ test('phone presents the primary action immediately and pricing within three tho
   await page.goto('/');
   await settle(page);
   const hero = page.getByTestId('homepage-first-viewport');
-  for (const control of [hero.getByRole('heading', { level: 1 }), hero.getByRole('link', { name: 'Create your free board' }), hero.getByText(/First published board free each season/)]) {
+  for (const control of [hero.getByRole('heading', { level: 1 }), hero.getByRole('link', { name: 'Create your free board' }), hero.getByText(/Free to create, share and publish/)]) {
     const box = await control.boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   }
-  const pricing = page.getByRole('heading', { name: 'Your first board is free.' });
+  const pricing = page.getByRole('heading', { name: 'GridOne is completely free.' });
   expect(await pricing.evaluate(element => element.getBoundingClientRect().top + scrollY)).toBeLessThan(3000);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(5000);
   await expect(page.getByRole('region', { name: 'Interactive sample board' })).toHaveCount(0);
@@ -163,7 +163,8 @@ test('demo handoff still leads to a personal board preview', async ({ page }) =>
   await page.goto('/');
   await page.getByRole('link', { name: 'Try the demo' }).first().click();
   await expect(page).toHaveURL(/\/demo/);
-  await expect(page.getByTestId('homepage')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Sunday Football Board' })).toBeVisible();
+  await expect(page.getByTestId('homepage')).toBeHidden();
   await expect(page.getByText('Sample board — not a live game', { exact: true })).toBeVisible();
   await expect(page.getByText('This is a sample board. Ready to run yours?')).toBeVisible();
   await page.getByRole('button', { name: 'Create your own board' }).click();

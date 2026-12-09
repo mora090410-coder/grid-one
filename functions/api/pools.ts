@@ -126,7 +126,7 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
       }
       if (!recentCompleted.some((game) => game.id === scheduledGame.id)) {
         return jsonResponse({
-          error: 'Score-test boards are limited to the five most recent completed NFL games.',
+          error: 'Choose one of the five most recent completed NFL games to replay.',
         }, 400);
       }
     }
