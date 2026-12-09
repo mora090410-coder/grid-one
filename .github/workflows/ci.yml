@@ -16,7 +16,8 @@ concurrency:
 jobs:
   check:
     name: check
-    runs-on: ubuntu-latest
+    # Match the Chromium host supported by the locked Playwright release.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Check out the repository
