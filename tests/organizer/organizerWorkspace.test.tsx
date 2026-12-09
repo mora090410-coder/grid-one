@@ -1088,17 +1088,31 @@ describe('pregame selling', () => {
 
 
 it('blocks sharing while a failed draft save needs recovery', async () => {
-  const onShareBoard = vi.fn(async () => undefined);
-  renderWorkspace({ onShareBoard, onPublish: vi.fn(async () => { throw new Error('offline'); }) });
-  openTask('Game & settings');
-  const title = screen.getByRole('textbox', { name: 'Board name' });
-  fireEvent.change(title, { target: { value: 'New name' } });
-  fireEvent.blur(title);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument());
-  openSharing();
-  expect(screen.getByRole('button', { name: 'Share while selling' })).toBeDisabled();
-  expect(onShareBoard).not.toHaveBeenCalled();
+  vi.useFakeTimers();
+  try {
+    const onShareBoard = vi.fn(async () => undefined);
+    const onPublish = vi.fn().mockRejectedValueOnce(new Error('offline'));
+    renderWorkspace({ onShareBoard, onPublish });
+    openTask('Game & settings');
+    const title = screen.getByRole('textbox', { name: 'Board name' });
+    fireEvent.change(title, { target: { value: 'New name' } });
+    fireEvent.blur(title);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+
+    expect(onPublish).toHaveBeenCalledOnce();
+    expect(onPublish.mock.calls[0]?.[0]).toMatchObject({ game: { title: 'New name' } });
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    openSharing();
+    expect(screen.getByRole('button', { name: 'Share while selling' })).toBeDisabled();
+    expect(onShareBoard).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
+
 
 it('shows sharing errors in the dialog and allows retry without leaving the workspace', async () => {
   const onShareBoard = vi.fn().mockRejectedValueOnce(new Error('Connection lost. Try again.')).mockResolvedValueOnce(undefined);
