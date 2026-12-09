@@ -197,3 +197,20 @@ describe('SellerClaimPage', () => {
     expect(await screen.findByRole('heading', { name: 'You’re on the board' })).toBeInTheDocument();
   });
 });
+
+it.each([null, ' ', '$0', '$0.00'])('keeps a neutral instruction out of payment when price is %s', async squarePrice => {
+  const instructions = 'Text your family to join.';
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(ok({ ...view, squarePrice, instructions }))
+    .mockResolvedValueOnce(ok({ cells: [61], name: 'QA Buyer', label: 'Anthony', shareCode: 'ABCDEFGH' })));
+  renderPage();
+  await screen.findByRole('heading', { name: 'Pick your squares from Anthony' });
+  expect(screen.queryByText(/^You pay Anthony directly/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Square 62, open' }));
+  fireEvent.change(screen.getByLabelText('Your name, as it shows on the board'), { target: { value: 'QA Buyer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Claim my square' }));
+  await screen.findByRole('heading', { name: 'You’re on the board' });
+  expect(screen.getByText(instructions)).toBeVisible();
+  expect(screen.queryByText(/^Pay Anthony however/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
+});

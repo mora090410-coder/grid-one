@@ -28,6 +28,7 @@ import type { QuarterAxisKey } from '../../../../utils/quarterAxes';
 import NumberSetsEditor from './NumberSetsEditor';
 import { compressImage } from '../../../../utils/image';
 import { parseBoardImage } from '../../../../services/boardImportService';
+import { formatKickoff } from '../../../../utils/formatKickoff';
 import { renderBoardPng, shareBoardPng, boardImageFilename } from '../../../../utils/boardImage';
 import { useWorkspaceDraft } from './useWorkspaceDraft';
 import { useSharedBoardRefresh } from './useSharedBoardRefresh';
@@ -539,7 +540,7 @@ export default function OrganizerWorkspace({
       const outcome = await shareBoardPng(
         blob,
         boardImageFilename(game, mode),
-        `${game.title || 'Squares board'} — ${game.dates || ''}`.trim(),
+        [game.title || 'Squares board', formatKickoff(game)].filter(Boolean).join(' — '),
       );
       if (outcome === 'downloaded') setNote('Board image saved to your downloads.');
     } catch (error: any) {

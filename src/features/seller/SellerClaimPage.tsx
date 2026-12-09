@@ -4,6 +4,7 @@ import { Base, CapsuleButton, CapsuleInput, Eyebrow, Glass } from '../../design/
 import { PageMetadata } from '../../../components/seo/PageMetadata';
 import GlassGridBackground from '../../design/liquid/GlassGridBackground';
 import BoardMap, {type BoardMapState} from '../../design/liquid/BoardMap';
+import { hasPositiveSquarePrice } from '../../../utils/squarePrice';
 import { MAX_CLAIM, amountOwed, claimedSquaresText, cleanName, gameLine, parseSellerView, rememberBuyer, toggleSquare, type SellerView } from './sellerClaimModel';
 
 const DEAD_LINK = 'This seller link isn’t active. Ask the seller for a new one.';
@@ -74,6 +75,7 @@ export default function SellerClaimPage() {
 
   const open = view?.cells.filter((cell) => cell.available) ?? [];
   const boardLink = view ? `/b/${view.shareCode}` : null;
+  const hasPrice = hasPositiveSquarePrice(view?.squarePrice);
   const matchup = view ? gameLine(view) : null;
 
   return <Base kind="dark" theme="liquid" className="g1-page g1-buyer-page"><GlassGridBackground /><PageMetadata title={view ? `${view.label}’s squares | ${view.title}` : 'Pick your squares | GridOne'} description="Pick football squares from a seller and add your name." path={`/s/${code}`} noIndex />
@@ -88,7 +90,7 @@ export default function SellerClaimPage() {
         <p className="g1-big-number">{[...claimed.cells].sort((a,b)=>a-b).map(index=>index+1).join(' · ')}</p>
         <p className="font-ui text-[19px] text-fg">{claimedSquaresText(claimed.cells)} {claimed.cells.length === 1 ? 'is' : 'are'} yours.</p>
         <Glass padding="lg" className="flex flex-col gap-2">
-          <p className="font-ui text-base text-fg">{view.squarePrice || view.instructions
+          <p className="font-ui text-base text-fg">{hasPrice
             ? `Pay ${view.label} however you usually do. GridOne doesn’t handle money.`
             : 'If you arranged payment separately, follow up with your seller. GridOne doesn’t handle money.'}</p>
           {view.squarePrice && <p className="font-ui text-base text-fg-2">{view.squarePrice} a square</p>}
@@ -138,9 +140,9 @@ export default function SellerClaimPage() {
           <CapsuleButton type="submit" size="lg" disabled={!canClaim}>
             {busy && selected.length ? 'Claiming…' : selected.length === 0 ? 'Pick a square above' : selected.length === 1 ? 'Claim my square' : `Claim ${selected.length} squares`}
           </CapsuleButton>
-          <p className="g1-label">Payments stay between people.</p>
+          <p className="g1-label">{hasPrice ? 'Payments stay between people.' : 'No payment through GridOne.'}</p>
           </div>
-          <p className="font-ui text-sm text-fg-2">{view.squarePrice || view.instructions
+          <p className="font-ui text-sm text-fg-2">{hasPrice
             ? `You pay ${view.label} directly. GridOne doesn’t handle money.`
             : 'If payment applies, arrange it with your seller. GridOne doesn’t handle money.'}</p>
         </form>}
