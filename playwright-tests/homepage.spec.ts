@@ -160,7 +160,10 @@ test('conversion links retain visible keyboard focus', async ({ page, browserNam
 });
 
 test('demo handoff still leads to a personal board preview', async ({ page }) => {
+  // This is a navigation contract; the cinematic motion is tested separately.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  await expect(page.getByTestId('homepage-first-viewport')).toBeVisible();
   await page.getByRole('link', { name: 'Try the demo' }).first().click();
   await expect(page).toHaveURL(/\/demo/);
   await expect(page.getByRole('heading', { name: 'Sunday Football Board' })).toBeVisible();

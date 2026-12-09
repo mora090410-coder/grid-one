@@ -18,7 +18,10 @@ test('the head names brand icons and a share image that all load', async ({ page
 
 // Corner Square rebrand: Archivo type and brand ink/chalk text.
 test('landing and product surfaces use the adopted Inter glass theme', async ({ page }) => {
+  // Measure the mounted hero, not the route placeholder or a running WebGL film.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  await expect(page.getByTestId('homepage-first-viewport')).toBeVisible();
   const body = await page.evaluate(() => {
     const style = getComputedStyle(document.body);
     return { font: style.fontFamily, color: style.color };
@@ -26,7 +29,7 @@ test('landing and product surfaces use the adopted Inter glass theme', async ({ 
   expect(body.font).toMatch(/^"?Archivo"?,/);
   expect(body.color).toBe('rgb(240, 237, 229)');
 
-  const heading = page.getByRole('heading', { level: 1 }).first();
+  const heading = page.getByTestId('homepage-first-viewport').getByRole('heading', { level: 1 });
   await expect(heading).toHaveCSS('font-family', /^"?Inter"?,/);
   await expect(heading).toHaveCSS('color', 'rgb(233, 236, 242)');
   await expect.poll(() => heading.evaluate(el => parseFloat(getComputedStyle(el).letterSpacing) / parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(-0.045, 3);

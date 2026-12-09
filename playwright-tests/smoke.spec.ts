@@ -26,8 +26,11 @@ test('demo board renders the sample game', async ({ page }) => {
 });
 
 test('representative landing controls expose names, touch geometry, and keyboard focus', async ({ page }) => {
+  // Read stable control geometry; don't include the cinematic renderer in this keyboard test.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
 
+  await expect(page.getByTestId('homepage-first-viewport')).toBeVisible();
   const build = page.getByRole('link', { name: 'Create your free board' }).first();
   const demo = page.getByRole('link', { name: 'Try the demo' }).first();
 
