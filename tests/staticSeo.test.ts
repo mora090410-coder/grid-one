@@ -75,6 +75,22 @@ describe('build-time public route metadata', () => {
     );
   });
 
+  it('keeps the retired checkout link neutral even without JavaScript', async () => {
+    for (const path of [
+      outputPathForRoute(outputDirectory, '/paid'),
+      trailingSlashOutputPathForRoute(outputDirectory, '/paid'),
+    ]) {
+      const html = await readFile(path, 'utf8');
+      const document = new DOMParser().parseFromString(html, 'text/html');
+      expect(document.title).toBe('Your boards | GridOne');
+      for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+        expect(document.querySelector(selector)?.getAttribute('content')).toBe('Open your GridOne dashboard to find and manage your boards.');
+      }
+      expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex, nofollow');
+      expect(html).not.toMatch(/checkout status|plan payment|published-board allowance/i);
+    }
+  });
+
   it('keeps the sitemap exactly aligned with indexable public routes', () => {
     expect(sitemapPaths().sort()).toEqual(
       INDEXABLE_PUBLIC_ROUTE_METADATA.map((route) => route.path).sort(),

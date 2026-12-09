@@ -108,7 +108,7 @@ test('disabled link mid-selection is explained and preserves the entered name',a
   await expect(page.getByRole('heading',{name:'Your squares are claimed'})).toHaveCount(0);
 });
 
-test('disconnected prototype completes a simulated claim without app API or service requests',async({page},info)=>{
+test('disconnected prototype completes a simulated claim without app API or service requests', { tag: "@dev-harness" },async({page},info)=>{
   const apiRequests:string[]=[];const remoteRequests:string[]=[];
   page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/api/'))apiRequests.push(url.pathname);if(!['127.0.0.1','localhost'].includes(url.hostname))remoteRequests.push(request.url());});
   await page.goto('/dev/guest-invites');
