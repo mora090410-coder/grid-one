@@ -43,6 +43,11 @@ for (const width of [390, 1440]) {
     const sheet = page.getByRole('dialog', { name: 'Publish viewer link' });
     await expect(sheet).toBeVisible();
     await expect(sheet).not.toContainText(/allowance|season plans|checkout/i);
+    // Preserve the desktop and phone contrast checks even during a change to
+    // the next-step label: readable text must not fade through low contrast.
+    const nextLabel = page.locator('.g1-next-label');
+    await expect(nextLabel).toHaveCSS('opacity', '1');
+    await expect(nextLabel).toHaveCSS('transition-duration', '0s');
     await sheet.getByRole('button', { name: 'Publish viewer link' }).click();
     await expect(page.getByRole('heading', { name: 'Published', exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Public board QR code' })).toBeVisible();
