@@ -495,6 +495,20 @@ describe.sequential('milestone confirmation and correction in disposable Postgre
     }
   }, 60_000);
 
+  it('confirms a scoreless Q1 without activation and leaves the empty 0–0 square open', async () => {
+    const input = { q1Side: 0, q1Top: 0, period: 2, detail: '2nd Quarter', clock: '10:00' };
+    const first = await observe(await makeSnapshot({ ...input, retrievedAt: '2026-09-13T18:00:00Z' }));
+    expect(first.winner_history).toEqual([]);
+    expect(first.pending_milestones).toMatchObject([{ milestone: 'Q1', sideScore: 0, topScore: 0 }]);
+    const second = await observe(await makeSnapshot({ ...input, retrievedAt: '2026-09-13T18:00:45Z' }));
+    expect(second.newly_confirmed_resolution_ids).toHaveLength(1);
+    expect(second.winner_history).toMatchObject([{
+      milestone: 'Q1', sideScore: 0, topScore: 0, participantName: null,
+    }]);
+    expect(await queryScalar('SELECT count(*) FROM public.board_activations')).toBe('0');
+    expect(await queryScalar('SELECT count(*) FROM public.notification_deliveries')).toBe('0');
+  });
+
   it('starts Q2 at explicit halftime and confirms cumulative scoring after a distinct stable 45-second read', async () => {
     const input = { q1Side: 7, q1Top: 3, q2Side: 10, q2Top: 10, detail: 'Halftime', clock: '0:00' };
     const first = await makeSnapshot({ ...input, retrievedAt: '2026-09-13T18:00:00Z' });

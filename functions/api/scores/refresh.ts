@@ -8,6 +8,9 @@
  * Off-day cost is one indexed Postgres query: when no boards are inside their
  * game window the handler exits before touching ESPN.
  */
+import {
+  AUTOMATIC_SCORE_STATUSES, canRefreshBoardScore, SCORE_WINDOW_AFTER_MS, SCORE_WINDOW_BEFORE_MS,
+} from '../../_lib/automaticScoreEligibility';
 import { fetchLiveScoreboard } from '../../_lib/espnNfl';
 import { createScoreProviderRecovery } from '../../_lib/scoreProviderRecovery';
 import {
@@ -20,9 +23,6 @@ import {
 import { timingSafeEqual } from '../../_lib/crypto';
 import { adminClient, runBounded, type PagesFunction } from '../../_lib/http';
 
-// Refresh boards from shortly before kickoff until the game window is over.
-const WINDOW_BEFORE_KICKOFF_MS = 30 * 60_000;
-const WINDOW_AFTER_KICKOFF_MS = 12 * 60 * 60_000;
 // Boards refresh a few at a time so a busy slate does not scale linearly,
 // without flooding Postgres. Each board keeps its own lease and error.
 const CONTEST_REFRESH_CONCURRENCY = 4;
@@ -64,17 +64,17 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
   const now = Date.now();
   const { data: contests, error: contestsError } = await admin
     .from('contests')
-    .select('id, published_at, status, game_external_id, game_starts_at, side_team_abbr, top_team_abbr, board_activations!inner(id), contest_score_state(scoring_mode, milestones_finalized_at)')
+    .select('id, published_at, status, game_external_id, game_starts_at, side_team_abbr, top_team_abbr, contest_score_state(scoring_mode, milestones_finalized_at)')
     .not('game_external_id', 'is', null)
     .not('published_at', 'is', null)
-    .in('status', ['published', 'live', 'final'])
-    .gte('game_starts_at', new Date(now - WINDOW_AFTER_KICKOFF_MS).toISOString())
-    .lte('game_starts_at', new Date(now + WINDOW_BEFORE_KICKOFF_MS).toISOString());
+    .in('status', [...AUTOMATIC_SCORE_STATUSES])
+    .gte('game_starts_at', new Date(now - SCORE_WINDOW_AFTER_MS).toISOString())
+    .lte('game_starts_at', new Date(now + SCORE_WINDOW_BEFORE_MS).toISOString());
   if (contestsError) return json({ error: 'Unable to load active boards.' }, 503);
 
   const active = (contests || []).filter((contest: any) => {
     const state = embeddedScoreState(contest);
-    return Boolean(contest.published_at) && ['published', 'live', 'final'].includes(contest.status)
+    return canRefreshBoardScore(contest, now)
       && state?.scoring_mode !== 'manual' && !state?.milestones_finalized_at;
   });
   if (active.length === 0) {
