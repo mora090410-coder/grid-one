@@ -694,12 +694,12 @@ describe('scheduled-game persistence', () => {
         share_code: 'ABCDEFGH',
         owner_id: '22222222-2222-4222-8222-222222222222',
         title: 'Manual board',
-        status: 'draft',
+        status: 'published',
         revision: 4,
         settings: { useManualScores: false },
         board_data: { squares: Array.from({ length: 100 }, () => []) },
         payout_labels: { Q1: 25 },
-        published_at: null,
+        published_at: scheduledGame.kickoffAt,
         game_external_id: scheduledGame.id,
         game_starts_at: scheduledGame.kickoffAt,
         side_team_name: scheduledGame.awayTeam.name,
@@ -760,6 +760,7 @@ describe('scheduled-game persistence', () => {
     });
 
     expect(response.status).toBe(200);
+    await expect(response.clone().json()).resolves.toMatchObject({ is_activated: true, locked: true });
     await expect(response.json()).resolves.toMatchObject({
       useManualScores: true,
       manualPeriod: 2,

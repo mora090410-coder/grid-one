@@ -30,11 +30,11 @@ const env = {
 const contest = {
   id: '11111111-1111-4111-8111-111111111111',
   status: 'final',
+  published_at: '2026-09-13T16:30:00.000Z',
   game_external_id: '401000001',
   game_starts_at: '2026-09-13T17:00:00.000Z',
   side_team_abbr: 'CHI',
   top_team_abbr: 'GB',
-  board_activations: [{ id: 'activation-1' }],
 };
 
 const finalSnapshot = {

@@ -25,11 +25,11 @@ const contest = {
   id: 'contest-1',
   owner_id: 'owner-1',
   status: 'live',
+  published_at: '2025-09-28T20:00:00.000Z',
   game_external_id: '401000001',
   game_starts_at: '2025-09-28T20:25:00.000Z',
   side_team_abbr: 'DAL',
   top_team_abbr: 'WAS',
-  board_activations: [{ id: 'activation-1' }],
 };
 
 const snapshot = (staleAfter: string, state = 'in') => ({

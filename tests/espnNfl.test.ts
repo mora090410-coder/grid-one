@@ -70,6 +70,23 @@ describe('ESPN NFL normalization', () => {
     });
   });
 
+  it('requires explicit completed-quarter lines while accepting a real 0–0 Q1', () => {
+    const summary = structuredClone(regulationEspnSummary);
+    const event = summary.header.competitions[0];
+    Object.assign(event.status, { period: 2, displayClock: '10:00', type: { state: 'in', detail: '2nd Quarter' } });
+    for (const team of event.competitors) {
+      team.score = '0';
+      team.linescores = [{ period: 1, displayValue: '0' }, { period: 2, displayValue: '0' }];
+    }
+    expect(normalizeEspnScoreSummary(summary)).toMatchObject({
+      state: 'in', period: 2,
+      homeTeam: { quarterScores: { Q1: 0 } },
+      awayTeam: { quarterScores: { Q1: 0 } },
+    });
+    event.competitors[1].linescores!.shift();
+    expect(() => normalizeEspnScoreSummary(summary)).toThrow(/missing completed period/i);
+  });
+
   it('aggregates every overtime period into OT', () => {
     const score = normalizeEspnScoreSummary(overtimeEspnSummary);
     expect(score.period).toBe(6);

@@ -1192,3 +1192,10 @@ Verified: typecheck and build passed; design lint 0 errors (5 existing warnings)
 
 - The persistent Find button keeps its press animation contained when a name selection changes it from the primary to quiet style. On a 320px test board the old ripple could briefly increase document width to 325px. Containment preserves the focused button, and the spec now asserts normal page width and one current match without reintroducing a duplicate winner card.
 - Added repeatable signed-out published-link fixtures for reload, remembered name, both number modes, and exact square focus. The release tests use simulated data and do not contact production.
+
+## 2026-12-11 — Automatic scoring on published free boards
+
+- Use published status and linked game timing, not a historical activation row, for automatic refresh. Keep public visibility, organizer ownership, manual score authority, and canonical promotion unchanged.
+- Serve stored results without starting refreshes for archived, unlinked, or out-of-window public boards. Preserve the existing opt-in historical scoring rehearsal path.
+- Require both ESPN teams' completed-period lines before accepting a score that can produce a winner; a reported zero is valid, a missing period is not.
+- Focused local checks: 67 tests passed. Browser and disposable Postgres acceptance also run in PR CI. No production data was changed or manually replayed.
