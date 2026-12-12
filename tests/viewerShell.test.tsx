@@ -365,3 +365,18 @@ it('groups pending and empty confirmed results without saying there are no winne
   expect(screen.queryByText('No quarter winners yet.')).not.toBeInTheDocument();
   expect(within(screen.getByLabelText('Published results')).getByRole('heading', { name: 'Pending confirmation' })).toBeInTheDocument();
 });
+
+describe('personal link sharing', () => {
+  it('renders the personal moment only with a public route code and a selected name', () => {
+    const original = renderShell({selectedPlayer:'Carrie Moss'});
+    expect(screen.queryByRole('button',{name:'Share my squares'})).not.toBeInTheDocument();
+    original.unmount();
+    const selected = renderShell({selectedPlayer:'Carrie Moss',personalShareCode:'ABCDEFGH'});
+    const summary = screen.getByRole('region',{name:'Carrie Moss square summary'});
+    expect(within(summary).getByRole('button',{name:'Share my squares'})).toBeVisible();
+    expect(within(summary).getByText('PHI 4 × KC 1 · PHI 4 × KC 3')).toBeVisible();
+    selected.unmount();
+    renderShell({personalShareCode:'ABCDEFGH'});
+    expect(screen.queryByRole('button',{name:'Share my squares'})).not.toBeInTheDocument();
+  });
+});

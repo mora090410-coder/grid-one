@@ -1,0 +1,11 @@
+.g1-square-moment {
+  border-inline-start: 2px solid currentColor;
+  background: linear-gradient(105deg, color-mix(in srgb, currentColor 8%, transparent), transparent 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .g1-square-moment { animation: g1-square-moment-enter 200ms ease-out both; }
+  @keyframes g1-square-moment-enter {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

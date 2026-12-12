@@ -47,6 +47,7 @@ export interface ViewerShellProps {
   onScenarioFocus: (coords: { left: number; top: number } | null) => void;
   locked?: boolean;
   shareCode?: string | null;
+  personalShareCode?: string | null;
   servicesEnabled?: boolean;
   organizerPreview?: boolean;
   organizerHref?: string;
@@ -57,7 +58,7 @@ export interface ViewerShellProps {
 
 const ViewerShell: React.FC<ViewerShellProps> = ({
   game, board, live, liveStatus, isSynced, highlights, winnerHistory, pendingMilestones, selectedPlayer,
-  onClearPlayer, onFindSquares, highlightedCoords, onScenarioFocus, locked = false, shareCode,   servicesEnabled = true, organizerPreview = false, organizerHref, onShare, stageChrome = false,
+  onClearPlayer, onFindSquares, highlightedCoords, onScenarioFocus, locked = false, shareCode, personalShareCode,   servicesEnabled = true, organizerPreview = false, organizerHref, onShare, stageChrome = false,
 }) => {
   const [winnerCardVisible, setWinnerCardVisible] = useState(false);
   const boardRef = useRef<HTMLElement>(null);
@@ -130,7 +131,7 @@ const ViewerShell: React.FC<ViewerShellProps> = ({
   const MainTag: 'section' | 'main' = organizerPreview ? 'section' : 'main';
   const personalSummary = selectedPlayer ? (
     <div ref={personalRef} className="g1-personal-region" tabIndex={-1} onMouseDown={focusViewerControlWithoutScroll}>
-      <YourSquaresSummary isSynced={isSynced} board={board} game={game} live={live} selectedPlayer={selectedPlayer} onViewSquare={viewSquare} />
+      <YourSquaresSummary isSynced={isSynced} board={board} game={game} live={live} selectedPlayer={selectedPlayer} onViewSquare={viewSquare} personalShareCode={personalShareCode} />
     </div>
   ) : null;
 

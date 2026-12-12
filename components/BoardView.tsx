@@ -311,6 +311,7 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
                         onScenarioFocus={setHighlightedCoords}
                         locked={isLocked}
                         shareCode={routeShareCode || shareCode}
+                        personalShareCode={!previewMode && !demoMode && isPublished ? routeShareCode : null}
                         servicesEnabled={boardServicesEnabled}
                         organizerPreview={previewMode && isOwner}
                         organizerHref={!previewMode && ownedPublicBoardId ? `/boards/${ownedPublicBoardId}` : undefined}

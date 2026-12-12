@@ -1,4 +1,6 @@
 import React from 'react';
+import ShareSquareMoment from './ShareSquareMoment';
+import { buildSquareMoment } from './squareMoment';
 import { RollingDigit } from '../../../design/liquid/RollingDigit';
 import type { BoardData, GameState, LiveGameData } from '../../../../types';
 import { buildScenarioModel, playersForDigits, quarterForLive } from '../scenarios/scenarioModel';
@@ -37,10 +39,11 @@ export interface YourSquaresSummaryProps {
   live: LiveGameData | null;
   selectedPlayer: string;
   isSynced?: boolean;
+  personalShareCode?: string | null;
   onViewSquare: (coords: { left: number; top: number } | null) => void;
 }
 
-const YourSquaresSummary: React.FC<YourSquaresSummaryProps> = ({ board, game, live, selectedPlayer, isSynced = true, onViewSquare }) => {
+const YourSquaresSummary: React.FC<YourSquaresSummaryProps> = ({ board, game, live, selectedPlayer, isSynced = true, personalShareCode, onViewSquare }) => {
   const [expanded, setExpanded] = React.useState(false);
   const listId = React.useId();
   React.useEffect(() => setExpanded(false), [selectedPlayer]);
@@ -56,6 +59,13 @@ const YourSquaresSummary: React.FC<YourSquaresSummaryProps> = ({ board, game, li
   const nextWin = rows.find((row) => row.nextLabels.length)?.nextLabels[0] ?? null;
   const topLabel = game.topAbbr || 'Top';
   const leftLabel = game.leftAbbr || 'Side';
+  const period = live?.state === 'post' ? 'Final' : currentQuarter === 'Final' ? '4th / OT' : currentQuarter;
+  const moment = personalShareCode ? buildSquareMoment({
+    code: personalShareCode, origin: window.location.origin, squares: rows,
+    teams: { top: topLabel, left: leftLabel }, digitsReady: hasValidAxes(board),
+    period: board.isDynamic ? period : undefined,
+  }) : null;
+
 
   return (
     <section className="g1-personal-summary g1-glass flex flex-col gap-4" role="region" aria-label={`${selectedPlayer} square summary`}>
@@ -88,6 +98,7 @@ const YourSquaresSummary: React.FC<YourSquaresSummaryProps> = ({ board, game, li
           </li>
         ))}
       </ul>
+      {moment && <ShareSquareMoment key={moment.url + selectedPlayer} moment={moment} indices={rows.map(row => row.index)} />}
       {rows.length > 4 && (
         <CapsuleButton variant="quiet" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>
           {expanded ? 'Show fewer squares' : `Show all ${rows.length} squares`}

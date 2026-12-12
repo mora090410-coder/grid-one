@@ -40,6 +40,12 @@ for (const isDynamic of [false, true]) {
     } }));
     await page.route(`**/api/pools/${code}/score`, route => route.fulfill({ json: { score, winnerHistory:[], pendingMilestones:[] } }));
 
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+        writeText: async (value: string) => { document.documentElement.dataset.copiedSquareMoment = value; },
+      } });
+    });
     await page.goto(`/b/${code}`);
     await page.getByRole('button', { name:'Find my squares', exact:true }).click();
     await page.getByRole('dialog', { name:'Find my squares' }).getByRole('button', { name:'Jamie', exact:true }).click();
@@ -64,6 +70,15 @@ for (const isDynamic of [false, true]) {
       await expect(namedCell).toHaveAttribute('data-current', 'true');
     }
     await expect(page.getByRole('gridcell')).toHaveCount(100);
+    await summary.getByRole('button', {name:'Share my squares'}).click();
+    await expect(summary.getByRole('status')).toContainText('Message copied.');
+    await expect(page.locator('html')).toHaveAttribute('data-copied-square-moment',
+      new RegExp(`My GridOne squares${isDynamic ? ' \\(Q2\\)' : ''}: WAS ${top} × DAL ${left}.*?/b/${code}`, 's'));
+    expect(await page.locator('html').getAttribute('data-copied-square-moment')).not.toContain('Jamie');
+    await expect(summary.getByRole('link', {name:'Start a free board'})).toHaveAttribute('href', '/create?from=board_link');
+    if (process.env.GRIDONE_MOMENT_SCREENSHOTS === '1') {
+      await summary.locator('.g1-square-moment').screenshot({path:testInfo.outputPath('square-moment.png')});
+    }
     expect(apiWrites).toEqual([]);
   });
 }
