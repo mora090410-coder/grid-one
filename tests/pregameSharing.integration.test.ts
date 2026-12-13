@@ -196,8 +196,8 @@ describe.sequential('pregame sharing on disposable PostgreSQL',()=>{
   expect(await queryScalar(`SELECT count(*) FROM contests WHERE id='${CONTEST_ID}'`)).toBe('1');
   expect(await queryScalar(`SELECT count(*) FROM board_activations`)).toBe('1');
  });
- it('enforces allowance on a second board and cannot move the reserved season',async()=>{
-  await expect(share(OPEN_CONTEST_ID,OWNER_ID,'1')).rejects.toThrow(/PUBLISH_ALLOWANCE_EXHAUSTED:free:1:1/);
+ it('shares a second board for free and cannot move its season',async()=>{
+  expect(JSON.parse(await share(OPEN_CONTEST_ID,OWNER_ID,'1'))).toMatchObject({shared:true,used:2});
   await expect(executeSql(asUser(OWNER_ID,`UPDATE contests SET season_year=2027 WHERE id='${CONTEST_ID}';`))).rejects.toThrow(/permission denied/i);
  });
  it('keeps owner editing before finalization while rejecting malformed allocation and multi-buyer data',async()=>{
@@ -210,23 +210,21 @@ describe.sequential('pregame sharing on disposable PostgreSQL',()=>{
   const filled={...publicBoard,allocationLabels:salesBoard.allocationLabels,seller_label:'PRIVATE',payments:{Jane:'paid'}};
   await executeSql(asUser(OWNER_ID,`UPDATE contests SET board_data=${sqlText(JSON.stringify(filled))}::jsonb WHERE id='${CONTEST_ID}';`));
   await executeSql(`SET ROLE service_role; SELECT * FROM gridone_publish_board('${CONTEST_ID}','${OWNER_ID}',${await revision()},${VALID_SIDE_AXIS},${VALID_TOP_AXIS},${sqlText(JSON.stringify(names))}::jsonb,${sqlText(JSON.stringify(publicBoard))}::jsonb,${sqlText(JSON.stringify(matchup))}::jsonb);`);
-  expect(await queryScalar(`SELECT count(*) FROM board_activations`)).toBe('1');
+  expect(await queryScalar(`SELECT count(*) FROM board_activations`)).toBe('2');
   expect(await queryScalar(`SELECT share_code FROM public_board_snapshots WHERE contest_id='${CONTEST_ID}'`)).toBe(SHARE_CODE);
   expect(await queryScalar(`SELECT board#>>'{allocationLabels,0}' FROM public_board_snapshots WHERE contest_id='${CONTEST_ID}'`)).toBe('Mora family');
   expect(await queryScalar(`SELECT (board ? 'seller_label' OR board ? 'payments')::text FROM public_board_snapshots WHERE contest_id='${CONTEST_ID}'`)).toBe('false');
   await expect(executeSql(asUser(OWNER_ID,`UPDATE contests SET board_data=jsonb_set(board_data,'{topAxis}','[0,1,2,3,4,5,6,7,8,9]') WHERE id='${CONTEST_ID}';`))).rejects.toThrow(/locked/i);
  });
- it('serializes competing first shares against one account allowance',async()=>{
+ it('allows concurrent shares without a commercial cap',async()=>{
   const firstId='30000000-0000-4000-8000-000000000021';
   const secondId='30000000-0000-4000-8000-000000000022';
   await executeSql(`INSERT INTO contests(id,owner_id,share_code,title,game_external_id,board_data)
    VALUES ('${firstId}','${STRANGER_ID}','DDDDD234','First','401772999',${sqlText(JSON.stringify(salesBoard))}::jsonb),
    ('${secondId}','${STRANGER_ID}','DDDDD235','Second','401772999',${sqlText(JSON.stringify(salesBoard))}::jsonb);`);
   const results=await Promise.allSettled([share(firstId,STRANGER_ID,'1'),share(secondId,STRANGER_ID,'1')]);
-  expect(results.filter(result=>result.status==='fulfilled')).toHaveLength(1);
-  const rejected=results.find(result=>result.status==='rejected') as PromiseRejectedResult;
-  expect(String(rejected.reason)).toContain('PUBLISH_ALLOWANCE_EXHAUSTED:free:1:1');
-  expect(await queryScalar(`SELECT count(*) FROM board_activations activation JOIN contests c ON c.id=activation.contest_id WHERE c.owner_id='${STRANGER_ID}'`)).toBe('1');
+  expect(results.filter(result=>result.status==='fulfilled')).toHaveLength(2);
+  expect(await queryScalar(`SELECT count(*) FROM board_activations activation JOIN contests c ON c.id=activation.contest_id WHERE c.owner_id='${STRANGER_ID}'`)).toBe('2');
  });
  it('still allows deleting an ordinary unshared draft',async()=>{
   const draftId='30000000-0000-4000-8000-000000000023';
@@ -234,10 +232,10 @@ describe.sequential('pregame sharing on disposable PostgreSQL',()=>{
   await executeSql(asUser(OWNER_ID,`DELETE FROM contests WHERE id='${draftId}';`));
   expect(await queryScalar(`SELECT count(*) FROM contests WHERE id='${draftId}'`)).toBe('0');
  });
- it('preserves legacy dynamic mode and still enforces the seasonal sharing allowance',async()=>{
+ it('preserves legacy dynamic mode without a commercial cap',async()=>{
   await executeSql(asUser(OWNER_ID,`UPDATE contests SET board_data=jsonb_set(board_data - 'allocationLabels','{isDynamic}','true') WHERE id='${OPEN_CONTEST_ID}';`));
   const rev=await queryScalar(`SELECT revision FROM contests WHERE id='${OPEN_CONTEST_ID}'`);
-  await expect(share(OPEN_CONTEST_ID,OWNER_ID,rev)).rejects.toThrow(/PUBLISH_ALLOWANCE_EXHAUSTED:free:1:1/);
+  expect(JSON.parse(await share(OPEN_CONTEST_ID,OWNER_ID,rev))).toMatchObject({shared:true});
   expect(await queryScalar(`SELECT board_data->>'isDynamic' FROM contests WHERE id='${OPEN_CONTEST_ID}'`)).toBe('true');
  });
 });
