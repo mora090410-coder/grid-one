@@ -1,4 +1,4 @@
-export type TierId = 'free' | 'gameday' | 'org';
+export type TierId = 'free';
 
 export interface Tier {
   id: TierId;

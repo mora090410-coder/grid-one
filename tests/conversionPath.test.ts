@@ -30,7 +30,7 @@ describe('public conversion path', () => {
       'Viewers open the link without creating an account',
       'Do viewers need an account?',
       'Does GridOne collect square money?',
-      'When do I pay?',
+      'Is GridOne really free?',
       'Public viewer link: viewing only.',
       'that seller’s unsold squares by name until the numbers lock',
       'Private family editing links are separate; payment notes stay private.',
