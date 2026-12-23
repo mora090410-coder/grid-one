@@ -63,7 +63,7 @@ export default function RangeAssignBar({
       id="allocation-editor"
       role="group"
       aria-label="Assign selected squares"
-      className="flex flex-col gap-4 sticky bottom-2 z-10 max-h-[45dvh] overflow-y-auto overscroll-contain"
+      className="flex flex-col gap-4 sm:sticky sm:bottom-2 sm:z-10 sm:max-h-[45dvh] sm:overflow-y-auto sm:overscroll-contain"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !onExitSelectMode) return;
         event.preventDefault();
@@ -71,7 +71,7 @@ export default function RangeAssignBar({
       }}
     >
       <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); if (canApply) onApply({ name: name.trim(), seller: '', paid }); }}>
-      <div className="sticky top-0 z-10 -mt-1 flex flex-wrap items-center justify-between gap-1 bg-panel py-2">
+      <div className="sm:sticky sm:top-0 sm:z-10 -mt-1 flex flex-wrap items-center justify-between gap-1 bg-panel py-2">
         <div aria-live="polite">
           <h2 className="font-ui text-lg font-medium">Allocate squares</h2>
           <Eyebrow>{count} selected</Eyebrow>

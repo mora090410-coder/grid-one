@@ -84,8 +84,8 @@ describe('public conversion path', () => {
     }
   });
 
-  it('always offers a next step after checkout and on missing pages', () => {
-    expect(source('pages/Paid.tsx')).toContain("state === 'ready' && !contestId");
+  it('redirects retired payment returns and offers recovery on missing pages', () => {
+    expect(source('App.tsx')).toContain('<Route path="/paid" element={<Navigate to="/dashboard" replace />} />');
     const notFound = source('pages/NotFound.tsx');
     expect(notFound).toContain('Create a new board');
     expect(notFound).toContain('See the demo board');

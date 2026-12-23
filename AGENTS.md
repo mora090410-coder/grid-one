@@ -24,12 +24,13 @@ Read the material that governs the current uncertainty or affected surface; do n
    - `docs/accessibility-contract.md`
    - `docs/DESIGN_TOKENS.md`
 
-`docs/REFACTOR_LOG.md` is the append-only execution record. Append within the authorized write scope; do not rewrite existing entries. If it is protected for a task, keep the report in that task's approved output location instead.
+`docs/REFACTOR_LOG.md` is the append-only historical execution record, not current product authority. Retired drafts and historical evidence are indexed in docs/RETIRED_PLANS.md. Append within the authorized write scope; do not rewrite existing entries. If it is protected for a task, keep the report in that task's approved output location instead.
 
 ## Product contracts that may not drift
 
 - GridOne is completely free to create, edit, share and publish without commercial board limits. Checkout is retired. Protect historical financial records for reconciliation; they never determine free publication.
 - The free-only offer is written in `src/features/homepage/pricing.ts`. `tests/pricingCopyConsistency.test.ts` enforces public copy and metadata consistency.
+- Preserve hosted migration history: 041 nullable game draft, 042 unified participant links, 043 atomic square mutations, and 044 remove allowance gates are already occupied. Never overwrite or reuse a deployed number; inspect definitions and obtain separate authorization before applying new migrations.
 - GridOne never collects square money, holds funds, adjudicates off-platform payment, or pays winners.
 - One signed-in organizer owns each board; public viewers cannot edit. Optional private family links may edit scoped names/availability before finalization, with database-enforced revision, revocation, and scope checks. Public seller links (Anthony-approved 2026-09-23) let anyone holding one claim that seller's unsold squares by name before the numbers lock; the database enforces scope, lock, and one-winner races, and nothing else is editable through them.
 - Manual score authority is canonical until deliberately returned to automatic; stale automatic data never overwrites manual or newer state.

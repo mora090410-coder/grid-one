@@ -1,5 +1,5 @@
 -- Apply AFTER the updated Pages server route (service-only contest creation) is deployed.
--- This is separate from the additive 041–043 sequence to avoid interrupting board creation.
+-- This is separate from the additive 045–047 sequence to avoid interrupting board creation.
 BEGIN;
 -- Only the service endpoint may originate contests with verified game metadata.
 REVOKE INSERT (owner_id,title,season_year,game_external_id,game_starts_at,

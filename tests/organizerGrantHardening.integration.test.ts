@@ -316,7 +316,7 @@ describe.sequential('organizer column and grant hardening', () => {
     expect(await queryScalar(`SELECT status FROM public.checkout_orders WHERE id = '${ORDER_ID}'`)).toBe('pending');
   });
 
-  it('still lets the owner delete an unshared draft and not a published board', async () => {
+  it('allows owner deletion only for an unshared draft and forbids direct publication-state writes', async () => {
     await executeSql(`
       INSERT INTO public.contests (id, owner_id, share_code, title)
       VALUES ('${DRAFT_ID}', '${OWNER_ID}', 'DRAFT234', 'Throwaway draft');

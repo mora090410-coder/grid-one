@@ -213,6 +213,8 @@ describe.sequential('free lifecycle, preserving historical commerce (disposable 
   const second=JSON.parse(await share(OPEN_CONTEST_ID,OWNER_ID,'1'));
   expect(second.shared).toBe(true); expect(second.share_code).toBe(OPEN_SHARE_CODE);
   expect(JSON.parse(await share(CONTEST_ID,OWNER_ID,String(first.next_revision)))).toEqual(first);
+  await executeSql(asUser(OWNER_ID,`DELETE FROM contests WHERE id='${CONTEST_ID}';`));
+  expect(await queryScalar(`SELECT count(*) FROM contests WHERE id='${CONTEST_ID}'`)).toBe('1');
   expect(await publish(CONTEST_ID,OWNER_ID,'1')).toBe('');
   expect(JSON.parse(await publish(CONTEST_ID)).published).toBe(true);
   expect(JSON.parse(await publish(OPEN_CONTEST_ID)).published).toBe(true);
@@ -230,6 +232,20 @@ describe.sequential('free lifecycle, preserving historical commerce (disposable 
    const snapshot=await queryScalar(`SELECT to_jsonb(s)::text FROM public_board_snapshots s WHERE contest_id='${withdrawnId}'`);
    await expect(publish(withdrawnId)).rejects.toThrow(/Only a board in preparation/);
    expect(await queryScalar(`SELECT to_jsonb(s)::text FROM public_board_snapshots s WHERE contest_id='${withdrawnId}'`)).toBe(snapshot);
+ });
+ it('preserves nullable sales drafts and never invents a purchaser from an allocation label',async()=>{
+   const draft='30000000-0000-4000-8000-000000000034';
+   const names=[...publicBoard.squares]; names[0]=[];
+   const projected={...publicBoard,squares:names,allocationLabels:Array.from({length:100},(_,i)=>i===0?'Family Holding':null)};
+   await executeSql(`INSERT INTO contests(id,owner_id,share_code,title,board_data) VALUES ('${draft}','${OWNER_ID}','LLLLL234','No-game draft',${sqlText(JSON.stringify(projected))}::jsonb)`);
+   expect(JSON.parse(await share(draft, OWNER_ID,'1')).shared).toBe(true);
+   await expect(publish(draft,OWNER_ID,undefined,projected)).rejects.toThrow(/Link a scheduled NFL game/);
+   await executeSql(`UPDATE contests SET game_external_id='401772999',game_starts_at=now()+interval '1 day' WHERE id='${draft}'`);
+   await expect(publish(draft,OWNER_ID,undefined,projected)).rejects.toThrow(/open-square publication/);
+   await executeSql(`SET ROLE service_role; SELECT * FROM gridone_publish_free_board('${draft}','${OWNER_ID}',${await queryScalar(`SELECT revision FROM contests WHERE id='${draft}'`)},${VALID_SIDE_AXIS},${VALID_TOP_AXIS},${sqlText(JSON.stringify(names))}::jsonb,${sqlText(JSON.stringify(projected))}::jsonb,${sqlText(JSON.stringify(matchup))}::jsonb,true);`);
+   expect(await queryScalar(`SELECT board->'squares'->0 FROM public_board_snapshots WHERE contest_id='${draft}'`)).toBe('[]');
+   expect(await queryScalar(`SELECT count(*) FROM square_assignments WHERE contest_id='${draft}' AND cell_index=0`)).toBe('0');
+   expect(await queryScalar(`SELECT count(*) FROM contest_participants WHERE contest_id='${draft}' AND display_name='Family Holding'`)).toBe('0');
  });
  it('uses one same-board publish winner and preserves quarter-specific numbers',async()=>{
    const side = publicBoard.leftAxis, top=publicBoard.topAxis;

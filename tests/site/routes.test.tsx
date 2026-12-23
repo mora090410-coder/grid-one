@@ -36,7 +36,6 @@ vi.mock('react-router-dom', async () => {
 
 import Login from '../../pages/Login';
 import NotFound from '../../pages/NotFound';
-import Paid from '../../pages/Paid';
 import Privacy from '../../pages/Privacy';
 import Terms from '../../pages/Terms';
 
@@ -134,23 +133,6 @@ describe('NotFound', () => {
     expect(screen.getByRole('link', { name: 'Create a new board' })).toHaveAttribute('href', '/create');
     expect(screen.getByRole('link', { name: 'See the demo board' })).toHaveAttribute('href', '/demo');
     expect(screen.queryByRole('contentinfo')).toBeNull();
-  });
-});
-
-describe('Paid', () => {
-  it('offers the board dashboard without implying a checkout is required', async () => {
-    renderAt(<Paid />, '/paid');
-    expect(await screen.findByRole('heading', { name: 'Your boards' })).toBeInTheDocument();
-    expect(screen.getByText(/GridOne is free to create, share and publish/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to your boards' })).toHaveAttribute('href', '/dashboard');
-    expect(screen.queryByText(/missing its checkout order|2026 plan|Finishing checkout/i)).not.toBeInTheDocument();
-  });
-
-  it('announces the checking state politely', async () => {
-    renderAt(<Paid />, '/paid?order=order-1');
-    expect(await screen.findByRole('heading', { name: 'Finishing checkout.' })).toBeInTheDocument();
-    expect(screen.getByText('Secure verification in progress')).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveAttribute('aria-live', 'polite');
   });
 });
 

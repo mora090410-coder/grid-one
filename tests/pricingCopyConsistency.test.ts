@@ -25,10 +25,9 @@ const currentPricingCopyFiles = [
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-// Surfaces that quote GridOne's own prices. The server charges from PAID_TIERS;
-// every price a customer reads must be one of those amounts (or the $0 free tier).
+// All current product and outward-facing copy must reflect the free-only offer.
 const gridOnePriceSurfaces = [
-  ...currentPricingCopyFiles.filter((path) => !path.endsWith('.md')),
+  ...currentPricingCopyFiles,
 ];
 
 describe('launch pricing copy', () => {

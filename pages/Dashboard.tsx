@@ -6,7 +6,6 @@ import { supabase } from '../services/supabase';
 import usePoolData from '../hooks/usePoolData';
 import { BoardData, GameState, PayoutDescriptions } from '../types';
 import { Base, CapsuleButton, CapsuleTag, Eyebrow, Glass, IslandRings, Logo, SquareOne } from '../src/design/primitives';
-import { hasBoardActivation } from '../utils/boardActivation';
 import { hasValidAxes } from '../utils/boardValidation';
 import { ghostLink } from '../src/features/homepage/sections/cta';
 import { projectBoardTemplate } from '../src/features/organizer/repeat/boardTemplateModel';
@@ -22,7 +21,6 @@ interface Contest {
     board_data?: BoardData | null;
     published_at?: string | null;
     shared_at?: string | null;
-    board_activations?: { id: string } | Array<{ id: string }> | null;
 }
 
 
@@ -148,7 +146,7 @@ const Dashboard: React.FC = () => {
         try {
             const { data, error } = await supabase
                 .from('contests')
-                .select('id, title, created_at, settings, payout_descriptions, board_data, status, published_at, shared_at, board_activations(id)')
+                .select('id, title, created_at, settings, payout_descriptions, board_data, status, published_at, shared_at')
                 .eq('owner_id', user.id)
                 .order('created_at', { ascending: false });
 
@@ -302,7 +300,7 @@ const Dashboard: React.FC = () => {
                         {contests.map((contest) => {
                             const filled = filledCount(contest.board_data);
                             const drawn = numbersDrawn(contest.board_data);
-                            const published = hasBoardActivation(contest.board_activations) || Boolean(contest.published_at);
+                            const published = Boolean(contest.published_at);
                             const confirming = deleteConfirmId === contest.id;
                             const boardName = contest.title?.trim() || 'Untitled board';
                             return (

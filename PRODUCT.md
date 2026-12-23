@@ -88,7 +88,7 @@ These are arithmetic outcomes, never probabilities, betting advice, or predictio
 - Failed deliveries are retried by a one-minute cron Worker calling `POST /api/notifications/retry`.
 - SMS is deferred.
 
-## Commercial model
+## Free product model
 
 - GridOne is completely free. Create, edit, share and publish without commercial board limits or payment.
 - Shared boards retain their identity and cannot be deleted through draft deletion.

@@ -252,3 +252,7 @@ fabricated Saved state or placeholder board modules. Board tasks continue throug
 their original callbacks, confirmations, revision/permission checks, recovery,
 and unsaved-edit handling. No ownership, payments, assignments, numbers, scoring,
 or public-homepage behavior changes as part of this presentation work.
+
+## Family and seller recovery invariant
+
+Family responsibility is independent of purchaser names and availability. A scoped family square is claimable when blank and explicitly offered, or when it contains only that family's placeholder and is not explicitly unavailable; buyer names and multi-name legacy records are protected. Successful claims set unavailable in the same transaction. Releasing a name to sale must deliberately clear the name and set availability together, preserving responsibility and private payment status. A name correction alone never reopens a square. Scoped reads and mutations uphold revision, lock, expiry and revocation checks. Seller read and claim eligibility must agree; concurrent claims produce one winner. Never rotate links or retry an uncertain mutation automatically. Keep existing links displayed on refresh failure, reconcile before retrying, and retain revision-conflicted edits for explicit review.

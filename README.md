@@ -156,12 +156,15 @@ Supabase and Cloudflare dashboards before relying on anything below.
   (`/api/scores/refresh`, `/api/notifications/retry`) check it. `REFRESH_ENDPOINT`
   and `RETRY_ENDPOINT` are plain vars already committed in the two scheduler
   `wrangler.*.toml` files; override them per environment if the endpoint moves.
-- **Database.** Migrations in `supabase/migrations/` are applied by hand through
-  the Supabase dashboard SQL editor. Nothing in the repo records which have been
-  applied — verify the complete sequence through `044` (intentional `004` gap),
-  including both `035` then `036`, before relying on the integrated candidate.
-  See `docs/audit-release-preflight.md`. No migration or deployment is authorized
-  merely by these instructions. Migrations 041–043 introduce free publication, the kickoff rename boundary, and family-link status. For rollout, first verify and apply those three against the authorized schema, then deploy the exact new Pages build and verify its service-only creation route, and only then apply 044 to revoke direct browser INSERT. Do not apply production migrations solely because the repo contains them. New checkout is retired; reconcile historical orders before retiring webhook credentials.
+- **Database.** Preserve the exact historical migration lineage. The hosted
+  database inventory contains 041 (nullable game draft), 042 (unified
+  participant links), 043 (atomic square mutations), and 044 (remove allowance
+  gates). Their numbers are occupied; never replace or replay them
+  with differently named SQL. Verify the hosted definitions and grant
+  prerequisites against the reviewed forward-only migration sequence before
+  any separately authorized rollout. See `docs/launch-readiness-2026-12-22.md` and `docs/hosted-migration-reconciliation.md`.
+  New checkout is retired; reconcile historical orders before retiring webhook
+  credentials.
 
 ## Notes
 

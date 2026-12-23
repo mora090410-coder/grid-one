@@ -55,11 +55,6 @@ const ChurchSchoolFundraiserSquares = React.lazy(() => import('./pages/ChurchSch
 const NFLOpeningWeekSquares = React.lazy(() => import('./pages/NFLOpeningWeekSquares').then((module) => ({ default: module.NFLOpeningWeekSquares })));
 const FootballSquaresApp = React.lazy(() => import('./pages/FootballSquaresApp').then((module) => ({ default: module.FootballSquaresApp })));
 const Homepage = React.lazy(loadHomepage);
-const GuestInvitePrototype = import.meta.env.DEV
-  ? React.lazy(() => import('./src/features/guest/GuestInvitePrototype'))
-  : null;
-const guestInvitePrototypePath = '/dev/guest-invites';
-
 const HomepageProductFallback = () => (
   <main className="min-h-[100dvh] bg-ink px-4 py-8 text-broadcast-white">
     <Logo variant="horizontal" tone="reversed" size={32} />
@@ -92,7 +87,6 @@ const App: React.FC = () => {
               <Route path="/demo" element={<BoardView demoMode={true} />} />
               <Route path="/b/:shareCode" element={<BoardView />} />
               <Route path="/p/:poolId" element={<GuestPoolPage />} />
-              {import.meta.env.DEV && GuestInvitePrototype && <Route path={guestInvitePrototypePath} element={<GuestInvitePrototype />} />}
               <Route
                 path="/boards/:boardId"
                 element={

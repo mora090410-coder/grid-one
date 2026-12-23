@@ -163,12 +163,12 @@ describe('scoped family database access', () => {
     await executeSql(`INSERT INTO public.contest_entries(contest_id,cell_index,paid_status,seller_label,contact_type,contact_value) VALUES('${id}',0,'paid','Mora','email','private@example.test');`);
     await invite();
     const result = JSON.parse(await read());
-    expect(Object.keys(result).sort()).toEqual(['cells','expiresAt','label','revision','shareCode','title']);
+    expect(Object.keys(result).sort()).toEqual(['cells','expiresAt','label','merged','revision','shareCode','title']);
     expect(result.shareCode).toBeNull();
-    expect(Date.parse(result.expiresAt)).toBeGreaterThan(Date.now());
-    expect(result.cells).toEqual([{index:0,name:'Mora',availability:'unspecified'},{index:1,name:'Mora',availability:'unspecified'}]);
+    expect(result.expiresAt).toBeNull(); // migration 042: stable until revoked or explicitly expired
+    expect(result.cells).toEqual([{index:0,name:'Mora',availability:'unspecified',available:true},{index:1,name:'Mora',availability:'unspecified',available:true}]);
     await executeSql(rpc('edit', `, p_token_hash => '${HASH}', p_expected_revision => ${result.revision}, p_changes => '[{"index":0,"name":"Bill W","availability":"unavailable"}]'::jsonb`));
-    expect(JSON.parse(await read()).cells[0]).toEqual({index:0,name:'Bill W',availability:'unavailable'});
+    expect(JSON.parse(await read()).cells[0]).toEqual({index:0,name:'Bill W',availability:'unavailable',available:false});
     expect(await queryScalar(`SELECT board_data->'allocationLabels'->>0 FROM public.contests WHERE id='${id}'`)).toBe('Mora');
     expect(await queryScalar(`SELECT paid_status||':'||contact_value FROM public.contest_entries WHERE contest_id='${id}' AND cell_index=0`)).toBe('paid:private@example.test');
   });
