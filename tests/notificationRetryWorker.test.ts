@@ -96,6 +96,12 @@ describe.sequential('notification retry worker', () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
+  it('rejects the isolated scoring credential without claiming any notifications', async () => {
+    const response = await onRequestPost({ request: request('Bearer score-only-secret'), env: { ...env, SCORE_CRON_SECRET: 'score-only-secret' } });
+    expect(response.status).toBe(401);
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
   it('claims a bounded batch and completes a hard provider failure permanently', async () => {
     const rpc = vi.fn()
       .mockResolvedValueOnce({ data: [claimedDelivery], error: null })

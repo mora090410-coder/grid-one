@@ -188,7 +188,8 @@ const buildAdmin = (script: AdminScript) => {
 };
 
 const cronEnv = {
-  CRON_SECRET: 'cron-secret',
+  CRON_SECRET: 'notification-cron-secret',
+  SCORE_CRON_SECRET: 'cron-secret',
   VITE_SUPABASE_URL: 'https://project.supabase.co',
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
 };
@@ -232,7 +233,7 @@ describe.sequential('cron score refresh endpoint', () => {
   };
 
   it.each([
-    ['CRON_SECRET', { CRON_SECRET: undefined }],
+    ['SCORE_CRON_SECRET', { SCORE_CRON_SECRET: undefined }],
     ['SUPABASE_SERVICE_ROLE_KEY', { SUPABASE_SERVICE_ROLE_KEY: undefined }],
     ['VITE_SUPABASE_URL', { VITE_SUPABASE_URL: undefined }],
   ])('logs only the missing scheduler binding name (%s), with a generic public error', async (binding, override) => {
@@ -271,6 +272,13 @@ describe.sequential('cron score refresh endpoint', () => {
     expect(admin.rpcCalls.some(call => call.name === 'gridone_promote_score_snapshot')).toBe(false);
   });
 
+  it('rejects the notification scheduler credential even when both secrets exist', async () => {
+    const response = await refreshScores({ request: cronRequest(cronEnv.CRON_SECRET), env: cronEnv });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: 'Unauthorized.' });
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
   it('rejects a wrong or missing cron secret', async () => {
     const response = await refreshScores({ request: cronRequest('wrong'), env: cronEnv, params: {} });
     expect(response.status).toBe(401);
@@ -280,7 +288,7 @@ describe.sequential('cron score refresh endpoint', () => {
   it('does nothing when the LIVE_SCORING_ENABLED kill switch is off', async () => {
     const response = await refreshScores({
       request: cronRequest(),
-      env: { ...cronEnv, LIVE_SCORING_ENABLED: 'false' },
+      env: { ...cronEnv, CRON_SECRET: undefined, LIVE_SCORING_ENABLED: 'false' },
       params: {},
     });
     expect(response.status).toBe(200);

@@ -38,7 +38,7 @@ const embeddedScoreState = (contest: any) => {
 };
 
 export const onRequestPost: PagesFunction = async ({ request, env }) => {
-  const missingBindings = (['CRON_SECRET', 'SUPABASE_SERVICE_ROLE_KEY', 'VITE_SUPABASE_URL'] as const)
+  const missingBindings = (['SCORE_CRON_SECRET', 'SUPABASE_SERVICE_ROLE_KEY', 'VITE_SUPABASE_URL'] as const)
     .filter((name) => !env[name]);
   if (missingBindings.length > 0) {
     // Keep the public error generic. Log only fixed binding names, never values.
@@ -46,7 +46,7 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
     return json({ error: 'Score refresh scheduler is not configured.' }, 503);
   }
   const bearer = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') || '';
-  if (!timingSafeEqual(bearer, env.CRON_SECRET)) {
+  if (!timingSafeEqual(bearer, env.SCORE_CRON_SECRET)) {
     return json({ error: 'Unauthorized.' }, 401);
   }
   if (!liveScoringEnabled(env)) {
