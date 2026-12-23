@@ -78,10 +78,10 @@ Create `.env.local` with the following variables:
 | `VITE_SUPABASE_URL` | Supabase project URL (e.g. `https://xxxx.supabase.co`) |
 | `VITE_SUPABASE_ANON_KEY` | Supabase anon/public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-side only, never expose to the browser) |
-| `STRIPE_SECRET_KEY` | Stripe secret key (Cloudflare Functions only) |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
-| `STRIPE_GAMEDAY_PRICE_ID` | Verified one-time $9.99 Game Day price ID (server-side only) |
-| `STRIPE_ORG_PRICE_ID` | Verified $79 Organization price ID (server-side only) |
+| `STRIPE_SECRET_KEY` | Historical billing reconciliation only, server-side |
+| `STRIPE_WEBHOOK_SECRET` | Historical webhook signature verification only |
+| `STRIPE_GAMEDAY_PRICE_ID` | Historical Game Day price ID for reconciliation, not an active offer |
+| `STRIPE_ORG_PRICE_ID` | Historical Organization price ID for reconciliation, not an active offer |
 | `GEMINI_API_KEY` | Server-only Gemini key for paper-board import |
 | `OCR_MODEL` | Gemini model used only for paper-board import |
 | `PUBLIC_SITE_URL` | Canonical site URL — `https://www.getgridone.com` in production |
@@ -158,10 +158,10 @@ Supabase and Cloudflare dashboards before relying on anything below.
   `wrangler.*.toml` files; override them per environment if the endpoint moves.
 - **Database.** Migrations in `supabase/migrations/` are applied by hand through
   the Supabase dashboard SQL editor. Nothing in the repo records which have been
-  applied — verify the complete sequence through `041` (intentional `004` gap),
+  applied — verify the complete sequence through `044` (intentional `004` gap),
   including both `035` then `036`, before relying on the integrated candidate.
   See `docs/audit-release-preflight.md`. No migration or deployment is authorized
-  merely by these instructions. Migration 041 removes commercial publication limits; apply only after regression testing. New checkout is retired; reconcile historical orders before retiring webhook credentials.
+  merely by these instructions. Migrations 041–043 introduce free publication, the kickoff rename boundary, and family-link status. For rollout, first verify and apply those three against the authorized schema, then deploy the exact new Pages build and verify its service-only creation route, and only then apply 044 to revoke direct browser INSERT. Do not apply production migrations solely because the repo contains them. New checkout is retired; reconcile historical orders before retiring webhook credentials.
 
 ## Notes
 

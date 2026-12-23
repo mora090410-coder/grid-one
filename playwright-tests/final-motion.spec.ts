@@ -47,13 +47,18 @@ test('reduced motion makes the Island appear and close immediately, with no effe
 test('fifty primary presses leave no rings or dimples behind', async ({ page }) => {
   await page.goto('/demo');
   const primary = page.getByRole('button', { name: 'Find my squares', exact: true });
+  await expect(primary).toBeVisible();
+  // Drive the real cleanup timers without depending on a throttled background tab.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   for (let i = 0; i < 50; i++) {
     await primary.dispatchEvent('pointerdown', { clientX: 40, clientY: 40, pointerType: 'touch' });
     await primary.dispatchEvent('pointerup');
+    expect(await primary.locator('.g1-ring').count()).toBe(3);
+    expect(await primary.locator('.g1-dimple').count()).toBe(1);
   }
-  await expect(primary.locator('.g1-ring')).toHaveCount(3);
-  await expect(primary.locator('.g1-dimple')).toHaveCount(1);
-  await expect(primary.locator('.g1-ring,.g1-dimple')).toHaveCount(0, { timeout: 2000 });
+  await page.clock.runFor(1400);
+  await expect(primary.locator('.g1-ring,.g1-dimple')).toHaveCount(0);
 });
 
 test('buyer fill reverses on unpick and is immediate under reduced motion', async ({ page }) => {

@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 it('reads a seller link without an account and passes only the code', async () => {
-  rpc.mockResolvedValue({ data: { title: 'Lincoln', label: 'Mora', open: true, shareCode: 'ABCDEFGH', cells: [{ index: 0, available: true }] }, error: null });
+  rpc.mockResolvedValueOnce({data:true,error:null}).mockResolvedValueOnce({data:true,error:null}).mockResolvedValue({ data: { title: 'Lincoln', label: 'Mora', open: true, shareCode: 'ABCDEFGH', cells: [{ index: 0, available: true }] }, error: null });
   const response = await readSeller({ request: new Request(`https://getgridone.com/api/sellers/${code}`), env, params: { code } });
   expect(response.status).toBe(200);
   expect(rpc).toHaveBeenCalledWith('gridone_seller_link', { p_action: 'read', p_code: code });
@@ -66,6 +66,7 @@ it('claims with a trimmed name and maps a lost race to a clear conflict', async 
   expect(locked.status).toBe(409);
   expect((await locked.json()).code).toBe('BOARD_LOCKED');
 
+  rate();
   rpc.mockResolvedValueOnce({ data: null, error: { message: 'seller_access_denied' } });
   expect((await readSeller({ request: new Request(`https://getgridone.com/api/sellers/${code}`), env, params: { code } })).status).toBe(404);
 });
@@ -146,4 +147,19 @@ it('rotates one seller link and explains an unshared board', async () => {
   for (const body of [{ action: 'claim' }, { action: 'rotate' }, { action: 'sync', extra: 1 }]) {
     expect((await ownerLinks({ request: post('https://getgridone.com/api/pools/x/seller-links', body, 'jwt'), env, params: { id } })).status).toBe(400);
   }
+});
+
+it('does not acquire seller-board lock when a read rate bucket denies or fails', async () => {
+ const context = { request:new Request(`https://getgridone.com/api/sellers/${code}`), env, params:{code} };
+ rpc.mockResolvedValueOnce({data:true,error:null}).mockResolvedValueOnce({data:false,error:null});
+ expect((await readSeller(context)).status).toBe(429);
+ expect(rpc.mock.calls.map(call=>call[0])).toEqual(['gridone_guest_rate_limit','gridone_guest_rate_limit']);
+ expect(JSON.stringify(rpc.mock.calls)).not.toContain(code);
+ expect(rpc.mock.calls.every(call=>/^[a-f0-9]{64}$/.test(call[1].p_key))).toBe(true);
+ rpc.mockClear();rpc.mockResolvedValueOnce({data:null,error:{message:'failed'}});
+ expect((await readSeller(context)).status).toBe(503);
+ expect(rpc.mock.calls.map(call=>call[0])).toEqual(['gridone_guest_rate_limit']);
+ rpc.mockClear();
+ expect((await readSeller({...context,env:{...env,GUEST_INVITE_SECRET:undefined}})).status).toBe(503);
+ expect(rpc).not.toHaveBeenCalled();
 });

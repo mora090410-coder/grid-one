@@ -35,7 +35,7 @@ for (const width of [390, 1440]) {
     await page.goto(`/s/${code}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Pick your squares from Anthony' })).toBeVisible();
     await expect(page.getByText('4 available to claim', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Square 63, taken', includeHidden: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Square 63, unavailable', includeHidden: true })).toBeDisabled();
     await capture(page, `seller-link-open-${width}`, testInfo);
 
     await page.getByRole('button', { name: 'Square 61, open' }).click();

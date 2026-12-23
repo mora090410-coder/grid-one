@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseBoardImage } from '../services/boardImportService';
 import { onRequestPost as scanBoard } from '../functions/api/boards/scan';
@@ -23,6 +24,7 @@ const env = {
   VITE_SUPABASE_URL: 'https://project.supabase.co',
   VITE_SUPABASE_ANON_KEY: 'anon-key',
   GEMINI_API_KEY: 'gemini-key',
+  SUPABASE_SERVICE_ROLE_KEY: 'service-test', GUEST_INVITE_SECRET: 'test-secret-long-enough-for-rate-limits',
   OCR_MODEL: 'gemini-test',
 };
 
@@ -52,14 +54,16 @@ const scanRequest = (
 const validImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1sAAAAASUVORK5CYII=';
 
 beforeEach(() => {
+  Object.assign(globalThis.crypto.subtle, { importKey: webcrypto.subtle.importKey.bind(webcrypto.subtle), sign: webcrypto.subtle.sign.bind(webcrypto.subtle) });
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   mocks.getSession.mockResolvedValue({
     data: { session: { access_token: 'client-token' } },
   });
   mocks.createClient.mockReturnValue({
+    rpc: vi.fn(async () => ({data:true,error:null})),
     auth: {
-      getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } } })),
+      getUser: vi.fn(async () => ({ data: { user: { id: 'user-1', email: 'test@example.test', email_confirmed_at: '2026-01-01' } } })),
     },
   });
 });
@@ -205,7 +209,7 @@ describe('paper-board scan endpoint', () => {
 
   it.each([
     ['missing candidate text', { candidates: [] }, 502, 'no board data'],
-    ['invalid JSON', { candidates: [{ content: { parts: [{ text: 'not-json' }] } }] }, 422, 'Unexpected token'],
+    ['invalid JSON', { candidates: [{ content: { parts: [{ text: 'not-json' }] } }] }, 422, 'invalid JSON'],
     ['invalid ownership grid', {
       candidates: [{
         content: {
@@ -246,4 +250,15 @@ it('logs only the numeric provider status when a paper scan is rejected', async 
   } finally {
     log.mockRestore();
   }
+});
+
+it('refuses unverified users and rate-limited imports before invoking the provider', async () => {
+  const provider = vi.fn();
+  vi.stubGlobal('fetch', provider);
+  mocks.createClient.mockReturnValueOnce({auth:{getUser: async () => ({data:{user:{id:'unverified'}}})}});
+  expect((await scanBoard({request:scanRequest(validImage),env})).status).toBe(403);
+  const rpc = vi.fn(async () => ({data:false,error:null}));
+  mocks.createClient.mockReturnValueOnce({auth:{getUser: async()=>({data:{user:{id:'owner',email:'test@example.test',email_confirmed_at:'yes'}}})}}).mockReturnValueOnce({rpc});
+  expect((await scanBoard({request:scanRequest(validImage),env})).status).toBe(429);
+  expect(provider).not.toHaveBeenCalled();
 });

@@ -13,7 +13,7 @@ const Privacy: React.FC = () => {
       lede={
         <>
           <span className="mb-3 block font-mono text-[13px] text-fg-3">Last updated: July 28, 2026</span>
-          GridOne is built around organizer-controlled boards and read-only viewer links. We collect what is needed to run the board, authenticate organizers, process plan payments, deliver verified emails, and protect the service.
+          GridOne is built around organizer-controlled boards and read-only viewer links. We collect what is needed to run boards, authenticate organizers, deliver verified emails, and protect the service. GridOne is free; historical billing records are retained separately for reconciliation.
         </>
       }
     >
@@ -68,7 +68,7 @@ const Privacy: React.FC = () => {
           <li>Current scores and winning squares.</li>
         </ul>
         <p>
-          Only you (the organizer) can edit board data. We use Supabase for data storage and Stripe for payments—both follow industry-standard security practices.
+          The organizer controls the board. A private family edit link grants limited editing access to its assigned squares before publication; a public seller link lets its holder claim the seller’s available squares by name before the numbers are locked. Only share private edit links with intended recipients. We use Supabase for data storage; historical Stripe billing records are not used to collect square money or charge for board publication.
         </p>
       </section>
 

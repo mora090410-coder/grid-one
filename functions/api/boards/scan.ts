@@ -1,6 +1,8 @@
 import { BOARD_SCAN_PROMPT, parseScannedBoard } from '../../_lib/scanBoard';
 import { jsonResponse as json, readJsonObject, requireUser, type PagesFunction } from '../../_lib/http';
 
+import { requestIp, requestRateLimit } from '../../_lib/requestRateLimit';
+
 const IMAGE_LIMIT_MESSAGE = 'Upload a JPG, PNG, or WebP image under 6 MB.';
 const MAX_BASE64_IMAGE_CHARS = 8_000_000;
 // The image field plus its JSON envelope; anything larger cannot hold a valid image.
@@ -25,6 +27,7 @@ const matchesImageSignature = (mime: string, encoded: string): boolean => {
 export const onRequestPost: PagesFunction = async ({ request, env }) => {
   const user = await requireUser(request, env, { missing: 'Sign in before importing a board.', expired: 'Your session has expired.' });
   if (user instanceof Response) return user;
+  if (!user.email || !user.email_confirmed_at) return json({ error: 'Verify your email before importing a board.' }, 403);
   if (!env.GEMINI_API_KEY) return json({ error: 'Paper-board import is not configured.' }, 503);
 
   const body = await readJsonObject(request, MAX_SCAN_BODY_BYTES, { tooLarge: IMAGE_LIMIT_MESSAGE });
@@ -36,6 +39,9 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
     return json({ error: IMAGE_LIMIT_MESSAGE }, 400);
   }
 
+  const rate = await requestRateLimit(env, [[`scan:user:${user.id}`, 10], [`scan:ip:${requestIp(request)}`, 20]], 3600);
+  if (rate === 'limited') return json({ error: 'Too many board imports. Try again later.' }, 429, { 'Retry-After': '3600' });
+  if (rate !== 'allowed') return json({ error: 'Board import is temporarily unavailable.' }, 503);
   const prompt = BOARD_SCAN_PROMPT;
   const model = env.OCR_MODEL || 'gemini-2.5-flash';
   let providerResponse: Response;
@@ -72,7 +78,9 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
   if (!text) return json({ error: 'The scan provider returned no board data.' }, 502);
 
   try {
-    const board = parseScannedBoard(JSON.parse(text));
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); } catch { return json({ error: 'The scan provider returned invalid JSON.' }, 422); }
+    const board = parseScannedBoard(parsed);
     return json({
       board,
       warning: 'Review every imported square before publishing.',

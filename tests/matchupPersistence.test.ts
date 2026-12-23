@@ -308,6 +308,19 @@ describe('scheduled-game persistence', () => {
     await expect(response.json()).resolves.toMatchObject({ code: 'MATCHUP_LOCKED' });
   });
 
+  it.each(['in','post'] as const)('rejects changing a draft to a %s game without touching the write RPC', async (state) => {
+    fetchScheduledGameByIdMock.mockResolvedValue({...scheduledGame,state});
+    const currentQuery = {select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data:{published_at:null,status:'draft',game_external_id:'old-game',season_year:2026,board_data:{},settings:{}},error:null})};
+    const rpc=vi.fn();
+    createClientMock.mockReturnValue(authClient({from:vi.fn(()=>currentQuery),rpc}));
+    const response=await onRequestPut({
+      request:new Request('https://example.test/api/pools/11111111-1111-4111-8111-111111111111',{method:'PUT',headers:{Authorization:'Bearer test'},body:JSON.stringify({revision:3,game:{title:'Draft',gameExternalId:scheduledGame.id}})}),
+      env,params:{id:'11111111-1111-4111-8111-111111111111'}
+    });
+    expect(response.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('sends only canonical matchup values to the atomic draft-update RPC', async () => {
     fetchScheduledGameByIdMock.mockResolvedValue(scheduledGame);
     const currentQuery = {

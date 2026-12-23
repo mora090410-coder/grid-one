@@ -1,3 +1,4 @@
+import { requestIp, requestRateLimit } from '../../_lib/requestRateLimit';
 import { cleanBuyerName, readSellerBody, sellerAdmin, sellerFailure, sellerResponse, validClaimCells, validSellerCode, type SellerEnv } from '../../_lib/sellerLinks';
 import { keyedGuestHash } from '../../_lib/guestInviteCredentials';
 
@@ -5,9 +6,11 @@ type Context = { request: Request; env: SellerEnv; params: { code?: string } };
 const notFound = () => sellerResponse({ error: 'This seller link isn’t active. Ask the seller for a new one.' }, 404);
 
 /** Public: anyone with the seller's link sees that seller's squares. No account. */
-export const onRequestGet = async ({ env, params }: Context) => {
+export const onRequestGet = async ({ request, env, params }: Context) => {
   const code = String(params.code ?? '');
   if (!validSellerCode(code)) return notFound();
+  const rate = await requestRateLimit(env, [[`seller-read:ip:${requestIp(request)}`, 120], [`seller-read:link:${code}`, 180]], 60);
+  if (rate !== 'allowed') return sellerResponse(rate === 'limited' ? { code: 'RATE_LIMITED', error: 'Please wait a minute before trying again.' } : { error: 'Seller links are temporarily unavailable. Please try again.' }, rate === 'limited' ? 429 : 503);
   try {
     const { data, error } = await sellerAdmin(env).rpc('gridone_seller_link', { p_action: 'read', p_code: code });
     if (error) throw error;

@@ -73,7 +73,7 @@ const ViewerShell: React.FC<ViewerShellProps> = ({
   };
   const activeQuarter = quarterForLive(live);
   const [inspectedQuarter, setInspectedQuarter] = useState<ViewerQuarter | null>(null);
-  useEffect(() => { setInspectedQuarter(null); setBoardFocus(null); }, [activeQuarter, shareCode]);
+  useEffect(() => { explicitFocus.current = null; setInspectedQuarter(null); setBoardFocus(null); setViewSquareRequest(null); }, [activeQuarter, shareCode]);
   const selectedQuarter = inspectedQuarter ?? activeQuarter;
   const [scoreAboveViewport, setScoreAboveViewport] = useState(false);
   useEffect(() => {
@@ -95,6 +95,7 @@ const ViewerShell: React.FC<ViewerShellProps> = ({
     return () => { observer.disconnect(); window.removeEventListener('scroll', onScroll); };
   }, []);
   const [boardFocus, setBoardFocus] = useState(highlightedCoords);
+  const explicitFocus = useRef<{ left: number; top: number } | null>(null);
   const [viewSquareRequest, setViewSquareRequest] = useState<{ row: number; col: number } | null>(null);
   const selectedParticipant = useMemo(() => {
     const matches = board.participants?.filter((participant) => participant.displayName === selectedPlayer) || [];
@@ -116,10 +117,11 @@ const ViewerShell: React.FC<ViewerShellProps> = ({
 
   const setFocus = (coords: { left: number; top: number } | null) => {
     setInspectedQuarter(null);
-    setBoardFocus(coords);
-    onScenarioFocus(coords);
+    setBoardFocus(coords ?? explicitFocus.current);
+    onScenarioFocus(coords ?? explicitFocus.current);
   };
   const viewSquare = (coords: { left: number; top: number } | null) => {
+    explicitFocus.current = coords;
     setFocus(coords);
     if (!coords) return;
     // setFocus returns the board to the live quarter, so look the square up in
@@ -152,7 +154,7 @@ const ViewerShell: React.FC<ViewerShellProps> = ({
           )}
           </div>
   );
-  const scenarioRegion = !isFinal && <div ref={scenariosRef} className="g1-scenarios-region" tabIndex={-1} onMouseDown={focusViewerControlWithoutScroll}><ScenarioDisclosure board={board} game={game} live={live} selectedPlayer={selectedPlayer} servicesEnabled={servicesEnabled} onScenarioFocus={setFocus} /></div>;
+  const scenarioRegion = !isFinal && <div ref={scenariosRef} className="g1-scenarios-region" tabIndex={-1} onMouseDown={focusViewerControlWithoutScroll}><ScenarioDisclosure board={board} game={game} live={live} selectedPlayer={selectedPlayer} servicesEnabled={servicesEnabled} onScenarioFocus={setFocus} onViewSquare={viewSquare} /></div>;
   const boardRegion = (
     <section ref={boardRef} className={`g1-board-region relative flex min-w-0 flex-col gap-4${stageChrome ? ' demo-board-stage' : ''}`} aria-labelledby="viewer-board-title" data-board-locked={locked}>
           {stageChrome && <div className="demo-board-light" aria-hidden="true" />}
@@ -168,7 +170,7 @@ const ViewerShell: React.FC<ViewerShellProps> = ({
           </div>
           {board.isDynamic && <div className="flex flex-col gap-2">
             <div role="group" aria-label="Quarter numbers" className="flex flex-wrap gap-2">
-              {(['Q1', 'Q2', 'Q3', 'Final'] as const).map((quarter) => <CapsuleButton key={quarter} variant="quiet" aria-pressed={selectedQuarter === quarter} onClick={() => { setInspectedQuarter(quarter === activeQuarter ? null : quarter); setBoardFocus(null); }}>{VIEWER_QUARTER_LABEL[quarter]}</CapsuleButton>)}
+              {(['Q1', 'Q2', 'Q3', 'Final'] as const).map((quarter) => <CapsuleButton key={quarter} variant="quiet" aria-pressed={selectedQuarter === quarter} onClick={() => { explicitFocus.current = null; setInspectedQuarter(quarter === activeQuarter ? null : quarter); setBoardFocus(null); }}>{VIEWER_QUARTER_LABEL[quarter]}</CapsuleButton>)}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <p role="status" className="text-sm text-fg-2">New numbers each quarter. Showing {VIEWER_QUARTER_LABEL[selectedQuarter]} numbers{selectedQuarter === activeQuarter ? ' (now)' : '. The live square shows only on the current numbers'}.</p>

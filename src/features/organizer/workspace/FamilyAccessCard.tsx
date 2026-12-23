@@ -53,7 +53,7 @@ export default function FamilyAccessCard({ boardId, labels, clean, flush, onRelo
   };
   return <Glass padding="lg"><details><summary className="min-h-11 cursor-pointer font-ui text-lg text-fg">Send families their squares</summary>
     <div className="mt-4 flex flex-col gap-4">
-      <p className="text-sm text-fg-2">Pick a family and text or email them their private link. It opens their squares so they can add buyers’ names. Where guest sharing is on, they can also make a public link for friends to pick squares.</p>
+      <p className="text-sm text-fg-2">Pick a family and text or email them their private link. It opens their squares so they can add buyers’ names. They can create a separate public buyer link after the board is shared.</p>
       <p className="text-sm text-fg-2">Only send this link to that family. Anyone with it can edit their squares, so don’t post it publicly.</p>
       {!clean && <p role="status" className="text-sm text-fg-2">Save your latest changes before managing family access.</p>}
       <label className="text-sm text-fg-2">Responsible family<select aria-label="Responsible family" value={label} disabled={busy} onChange={event => { setLabel(event.target.value); setLink(''); }} className="mt-2 min-h-11 w-full rounded-control border border-hairline bg-ground px-3 text-fg"><option value="">Choose a family</option>{families.map(value => <option key={value}>{value}</option>)}</select></label>

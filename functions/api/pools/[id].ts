@@ -448,6 +448,7 @@ export const onRequestPut: PagesFunction = async ({ request, env, params }) => {
       const payoutLabels = currentContest.payout_labels || {};
 
       const seasonYear = currentSeason(env);
+      const sameGame = currentContest.game_external_id === gameExternalId;
       let scheduledGame = storedScheduledGame(currentContest, gameExternalId, seasonYear);
       if (!scheduledGame) {
         try {
@@ -462,6 +463,10 @@ export const onRequestPut: PagesFunction = async ({ request, env, params }) => {
         return jsonResponse({
           error: 'That NFL game could not be verified. Choose a scheduled game and try again.',
         }, 400);
+      }
+
+      if (!sameGame && !currentContest.published_at && scheduledGame.state !== 'pre') {
+        return jsonResponse({ error: 'Choose an upcoming NFL game.' }, 400);
       }
 
       if (currentContest.published_at && matchupDiffers(currentContest, scheduledGame, seasonYear)) {

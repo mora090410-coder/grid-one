@@ -91,7 +91,7 @@ const ScoreInstrument: React.FC<ScoreInstrumentProps> = ({ identityAction, glanc
   const context = (live && !beforeKickoff) || simulated ? (
       <div className="g1-score-context flex flex-col gap-1 font-ui text-[15px] text-fg">
         <div role="status" aria-live="polite" aria-atomic="true">
-        <p className={showedPersonal && winsNow ? 'sr-only' : undefined}>{live?.state === 'post' ? 'Final score matches:' : score.authority.tone === 'stale' ? 'Last-known score matches:' : 'Currently matching:'} <strong className="font-medium">{!hasValidAxes(board) ? 'Numbers need review' : live && live.state !== 'pre' ? shortName(currentNames, 'Open square') : 'Waiting for score'}</strong></p>
+        <p className={currentMatch || (showedPersonal && winsNow) ? 'sr-only' : undefined}>{live?.state === 'post' ? 'Final score matches:' : score.authority.tone === 'stale' ? 'Last-known score matches:' : 'Currently matching:'} <strong className="font-medium">{!hasValidAxes(board) ? 'Numbers need review' : live && live.state !== 'pre' ? shortName(currentNames, 'Open square') : 'Waiting for score'}</strong></p>
         {hasValidAxes(board) && live && live.state !== 'pre' && <p className={showedPersonal && winsNow ? 'sr-only' : undefined}>Square: <strong className="font-mono font-medium">{topLabel} <DigitFlow value={topDigit ?? ''} /> across × {leftLabel} <DigitFlow value={sideDigit ?? ''} /> down</strong></p>}
         {pending && <p className="text-fg-2">{milestoneLabel(pending.milestone)} · pending confirmation</p>}
         <p className="text-fg-2"><strong className="font-medium text-fg">{score.authority.label}</strong> · <span>{score.authority.detail}</span></p>

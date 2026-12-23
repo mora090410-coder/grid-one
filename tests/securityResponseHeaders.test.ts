@@ -10,6 +10,17 @@ describe('security response defaults', () => {
     expect(globalRule).toContain('X-Frame-Options: DENY');
   });
 
+  it('adds restrictive default CSP and no-store/no-referrer/noindex on private or bearer-like routes', () => {
+    const headers = readFileSync('public/_headers','utf8');
+    for (const policy of ["default-src 'self'","script-src 'self'","object-src 'none'",'Strict-Transport-Security','Permissions-Policy']) expect(headers).toContain(policy);
+    for(const path of ['/s/*','/family','/b/*','/boards/*','/dashboard','/reset-password']) {
+      const rule=headers.split('\n'+path+'\n')[1]?.split('\n\n')[0] ?? '';
+      expect(rule).toContain('Referrer-Policy: no-referrer');
+      expect(rule).toContain('Cache-Control: no-store');
+      expect(rule).toContain('X-Robots-Tag: noindex, nofollow');
+    }
+  });
+
   it('prevents content sniffing for shared JSON responses and preserves cache controls', () => {
     const response = jsonResponse({ ok: true });
     expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');

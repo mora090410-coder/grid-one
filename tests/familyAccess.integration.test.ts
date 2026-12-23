@@ -163,7 +163,9 @@ describe('scoped family database access', () => {
     await executeSql(`INSERT INTO public.contest_entries(contest_id,cell_index,paid_status,seller_label,contact_type,contact_value) VALUES('${id}',0,'paid','Mora','email','private@example.test');`);
     await invite();
     const result = JSON.parse(await read());
-    expect(Object.keys(result).sort()).toEqual(['cells','label','revision','title']);
+    expect(Object.keys(result).sort()).toEqual(['cells','expiresAt','label','revision','shareCode','title']);
+    expect(result.shareCode).toBeNull();
+    expect(Date.parse(result.expiresAt)).toBeGreaterThan(Date.now());
     expect(result.cells).toEqual([{index:0,name:'Mora',availability:'unspecified'},{index:1,name:'Mora',availability:'unspecified'}]);
     await executeSql(rpc('edit', `, p_token_hash => '${HASH}', p_expected_revision => ${result.revision}, p_changes => '[{"index":0,"name":"Bill W","availability":"unavailable"}]'::jsonb`));
     expect(JSON.parse(await read()).cells[0]).toEqual({index:0,name:'Bill W',availability:'unavailable'});
@@ -257,6 +259,12 @@ describe('scoped family database access', () => {
     expect(outcomes[0].status).toBe('fulfilled');
     expect(outcomes[1].status).toBe('rejected');
     expect(String((outcomes[1] as PromiseRejectedResult).reason)).toContain('family_board_locked');
+    const locked = JSON.parse(await read());
+    expect(locked.locked).toBe(true);
+    expect(locked.shareCode).toBe(await queryScalar(`SELECT share_code FROM public.contests WHERE id='${id}'`));
+    expect(locked.cells).toBeUndefined();
+    expect(locked.label).toBeUndefined();
+    await expect(queryScalar(`SET ROLE service_role; SELECT public.gridone_family_access('read', NULL, p_token_hash => '${'b'.repeat(64)}');`)).rejects.toThrow(/family_access_denied/);
     await executeSql(`UPDATE public.public_board_snapshots SET board=jsonb_set(board,'{participation}','{"privateEmail":"private@example.test"}') WHERE contest_id='${id}'`);
     expect(JSON.parse(await queryScalar(`SELECT board->'participation' FROM public.public_board_snapshots WHERE contest_id='${id}'`))).toEqual({purpose:'Support the team',squarePrice:'$20'});
     expect(await queryScalar(`SELECT board_data->'squares'->0->>0 FROM public.contests WHERE id='${id}'`)).toBe('Mora');

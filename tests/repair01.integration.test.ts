@@ -85,13 +85,13 @@ it('actual create endpoint persists literal drafts through the real SQL constrai
  mocks.game.mockResolvedValue({id:'401772510',kickoffAt:'2027-02-01T00:00:00Z',state:'pre',season:2026,week:1,awayTeam:{abbr:'DAL',name:'Dallas Cowboys'},homeTeam:{abbr:'WAS',name:'Washington Commanders'}});
  mocks.client.mockImplementation(()=>({auth:{getUser:async()=>({data:{user:{id:owner}}})},from:()=>({insert:(payload:any)=>({select:()=>({single:async()=>{
   try{
-   const result=sql(`SET ROLE authenticated; SET request.jwt.claim.sub='${owner}'; INSERT INTO contests(owner_id,title,season_year,game_external_id,game_starts_at,side_team_abbr,side_team_name,top_team_abbr,top_team_name,side_axis,top_axis,settings,board_data)
+   const result=sql(`SET ROLE service_role; INSERT INTO contests(owner_id,title,season_year,game_external_id,game_starts_at,side_team_abbr,side_team_name,top_team_abbr,top_team_name,side_axis,top_axis,settings,board_data)
     VALUES('${owner}','${payload.title}',2026,'${payload.game_external_id}','${payload.game_starts_at}','DAL','Dallas Cowboys','WAS','Washington Commanders',${payload.side_axis===null?'NULL':`ARRAY[${payload.side_axis}]::smallint[]`},${payload.top_axis===null?'NULL':`ARRAY[${payload.top_axis}]::smallint[]`},${q(payload.settings)},${q(payload.board_data)}) RETURNING json_build_object('id',id,'share_code',share_code,'revision',revision);`);
    return {data:JSON.parse(result),error:null};
   }catch(error){return {data:null,error:{message:String(error)}};}
  }})})})}));
  for(const value of [{...base,topAxis:[9,2,6,0,7,4,5,8,0,9]},{...base,topAxis:[null,...digits.slice(1)]},{...dynamic,leftAxis:Array(10).fill(null)}]){
-  const response=await onRequestPost({env:{VITE_SUPABASE_URL:'http://local.invalid',VITE_SUPABASE_ANON_KEY:'test'},request:new Request('http://local.invalid/api/pools',{method:'POST',headers:{Authorization:'Bearer local-test'},body:JSON.stringify({game:{title:'Literal draft',gameExternalId:'401772510'},board:value})})});
+  const response=await onRequestPost({env:{VITE_SUPABASE_URL:'http://local.invalid',VITE_SUPABASE_ANON_KEY:'test',SUPABASE_SERVICE_ROLE_KEY:'local-test'},request:new Request('http://local.invalid/api/pools',{method:'POST',headers:{Authorization:'Bearer local-test'},body:JSON.stringify({game:{title:'Literal draft',gameExternalId:'401772510'},board:value})})});
   const result=await response.json();expect(response.status,JSON.stringify(result)).toBe(201);
   expect(JSON.parse(sql(`SELECT board_data FROM contests WHERE id='${result.boardId}'`))).toEqual(value);
   expect(sql(`SELECT side_axis IS NULL AND top_axis IS NULL FROM contests WHERE id='${result.boardId}'`)).toBe('t');
@@ -106,7 +106,7 @@ it('asymmetric reversed fixed/dynamic photos survive actual create, SQL reload, 
  for(const isDynamic of [false,true]){
   const scanned=parseScannedBoard({isDynamic,leftAxis:digits,topAxis:photoTop,topTeamText:'DAL',leftTeamText:'WAS',squaresGrid:Array.from({length:10},(_,r)=>Array.from({length:10},(_,c)=>`Paper row ${r} column ${c}`)),...(isDynamic?{leftAxisByQuarter:sets,topAxisByQuarter:topSets}:{})});
   const mapped=resolvePhotoOrientation(scanned,{topAbbr:'WAS',leftAbbr:'DAL'},true);
-  const response=await onRequestPost({env:{VITE_SUPABASE_URL:'http://local.invalid',VITE_SUPABASE_ANON_KEY:'test'},request:new Request('http://local.invalid/api/pools',{method:'POST',headers:{Authorization:'Bearer local-test'},body:JSON.stringify({game:{title:'Reversed photo',gameExternalId:'401772510'},board:mapped})})});
+  const response=await onRequestPost({env:{VITE_SUPABASE_URL:'http://local.invalid',VITE_SUPABASE_ANON_KEY:'test',SUPABASE_SERVICE_ROLE_KEY:'local-test'},request:new Request('http://local.invalid/api/pools',{method:'POST',headers:{Authorization:'Bearer local-test'},body:JSON.stringify({game:{title:'Reversed photo',gameExternalId:'401772510'},board:mapped})})});
   expect(response.status).toBe(201);const result=await response.json();const boardId=result.boardId;
   const loaded=JSON.parse(sql(`SELECT board_data FROM contests WHERE id='${boardId}'`));expect(loaded).toEqual(mapped);
   // Routine draft persistence, then canonical read; no production board or OCR provider.

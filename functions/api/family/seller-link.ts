@@ -1,3 +1,4 @@
+import { requestIp, requestRateLimit } from '../../_lib/requestRateLimit';
 import { familyAdmin, familyFailure, familyResponse, hashFamilyToken, isRecord, readFamilyBody, type FamilyEnv } from '../../_lib/familyAccess';
 import { validSellerCode } from '../../_lib/sellerLinks';
 
@@ -10,6 +11,8 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: F
  let body;
  try { body = await readFamilyBody(request); } catch { return familyResponse({ error: 'Invalid sharing request.' }, 400); }
  if (!body || typeof body.action !== 'string' || !['read', 'create'].includes(body.action) || Object.keys(body).some(key => key !== 'action')) return familyResponse({ error: 'Invalid sharing request.' }, 400);
+ const rate = await requestRateLimit(env, [[`family-seller:ip:${requestIp(request)}`, 60], [`family-seller:capability:${token}`, 30]], 60);
+ if (rate !== 'allowed') return familyResponse(rate === 'limited' ? { code: 'RATE_LIMITED', error: 'Please wait a minute before trying again.' } : { error: 'Family editing is temporarily unavailable. Please try again.' }, rate === 'limited' ? 429 : 503);
  try {
   const { data, error } = await familyAdmin(env).rpc('gridone_family_seller_link', { p_token_hash: await hashFamilyToken(token), p_action: body.action });
   if (error) throw error;

@@ -13,7 +13,7 @@ function parseSharing(value: Sharing): Sharing {
   return { state: value.state, availableCount: value.availableCount };
 }
 
-export default function FamilySellerShareCard({ token, revision, disabled }: { token: string; revision: number; disabled: boolean }) {
+export default function FamilySellerShareCard({ token, revision, disabled, boardTitle }: { token: string; revision: number; disabled: boolean; boardTitle?: string }) {
   const [sharing, setSharing] = useState<Sharing | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -45,12 +45,12 @@ export default function FamilySellerShareCard({ token, revision, disabled }: { t
   }
   async function copy() {
     if (!sharing?.url || disabled || busy) return;
-    try { await navigator.clipboard.writeText(sharing.url); setNotice('Buyer link copied.'); }
+    try { await navigator.clipboard.writeText(boardTitle ? `Here is my link for ${boardTitle}. Claim open squares by name; arrange payment with me if applicable:\n${sharing.url}` : sharing.url); setNotice('Buyer link copied.'); }
     catch { setManualCopy(true); setNotice('Select and copy the buyer link below.'); }
   }
   async function share() {
     if (!sharing?.url || disabled || busy) return;
-    try { await navigator.share({ title: 'Choose your squares', url: sharing.url }); }
+    try { await navigator.share({ title: 'Choose your squares', ...(boardTitle ? { text: `Here is my link for ${boardTitle}. Claim open squares by name; arrange payment with me if applicable:` } : {}), url: sharing.url }); }
     catch (cause) { if (!(cause instanceof Error && cause.name === 'AbortError')) await copy(); }
   }
   const messages = {

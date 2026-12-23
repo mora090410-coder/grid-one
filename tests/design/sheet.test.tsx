@@ -65,3 +65,11 @@ describe('Sheet', () => {
     expect(document.activeElement).toBe(trigger);
   });
 });
+
+it('makes background branches inert and skips hidden focus targets', () => {
+  const {unmount}=render(<div><button data-testid="outside">Outside</button><Sheet open onClose={()=>{}} title="Review"><input hidden aria-label="Hidden"/><input aria-label="Visible"/></Sheet></div>);
+  expect(screen.getByTestId('outside')).toHaveAttribute('inert');
+  expect(document.activeElement).toBe(screen.getByLabelText('Visible'));
+  unmount();
+  expect(document.body.style.overflow).toBe('');
+});

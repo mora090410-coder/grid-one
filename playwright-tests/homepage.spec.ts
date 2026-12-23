@@ -113,7 +113,7 @@ test('Game day has keyboard-equivalent square inspection and truthful sample lab
   for (const control of [next, previous]) await expectTarget(control);
   const inspector = region.locator('[aria-live="polite"]');
   await expect(inspector).toContainText('Square 35 · Taylor M.');
-  await expect(inspector).toContainText('KC 7 × PHI 4');
+  await expect(inspector).toContainText('PHI 4 × KC 7');
   await expect(inspector).toContainText('Matching right now.');
   const before = await inspector.innerText();
   await next.focus();

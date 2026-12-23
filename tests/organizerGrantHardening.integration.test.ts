@@ -181,8 +181,9 @@ describe.sequential('organizer column and grant hardening', () => {
     expect(qual).not.toMatch(/(^|[^T]) auth\.uid\(\)/);
   });
 
-  it('lets the owner create a draft and save board_data, and bumps revision', async () => {
-    const created = await queryScalar(asUser(OWNER_ID, `
+  it('requires service creation but still lets the owner save board_data and bumps revision', async () => {
+    await expect(executeSql(asUser(OWNER_ID, `INSERT INTO public.contests(owner_id,title) VALUES ('${OWNER_ID}','Direct create');`))).rejects.toThrow(/permission denied/i);
+    const created = await queryScalar(`SET ROLE service_role;
       INSERT INTO public.contests (
         owner_id, title, season_year, game_external_id, game_starts_at,
         side_team_abbr, side_team_name, top_team_abbr, top_team_name,
@@ -192,7 +193,7 @@ describe.sequential('organizer column and grant hardening', () => {
         'CHI', 'Chicago Bears', 'GB', 'Green Bay Packers',
         '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, '{"squares":[]}'::jsonb, false
       ) RETURNING id::text;
-    `));
+    `);
     expect(created).toMatch(/^[0-9a-f-]{36}$/);
     expect(await queryScalar(`SELECT status || ' ' || (published_at IS NULL)::text FROM public.contests WHERE id = '${created}'`)).toBe('draft true');
 

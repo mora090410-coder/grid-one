@@ -63,16 +63,20 @@ export default function RangeAssignBar({
       id="allocation-editor"
       role="group"
       aria-label="Assign selected squares"
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-4 sticky bottom-2 z-10 max-h-[45dvh] overflow-y-auto overscroll-contain"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !onExitSelectMode) return;
         event.preventDefault();
         onExitSelectMode();
       }}
     >
-      <div aria-live="polite">
-        <h2 className="font-ui text-lg font-medium">Allocate squares</h2>
-        <Eyebrow>{count} selected</Eyebrow>
+      <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); if (canApply) onApply({ name: name.trim(), seller: '', paid }); }}>
+      <div className="sticky top-0 z-10 -mt-1 flex flex-wrap items-center justify-between gap-1 bg-panel py-2">
+        <div aria-live="polite">
+          <h2 className="font-ui text-lg font-medium">Allocate squares</h2>
+          <Eyebrow>{count} selected</Eyebrow>
+        </div>
+        {onExitSelectMode && <CapsuleButton variant="quiet" type="button" onClick={onExitSelectMode}>Exit selection</CapsuleButton>}
       </div>
       <CapsuleInput
         label="Name for these squares"
@@ -113,12 +117,13 @@ export default function RangeAssignBar({
         <CapsuleButton
           variant="primary"
           disabled={!canApply}
-          onClick={() => onApply({ name: name.trim(), seller: '', paid })}
+          type="submit"
         >
           {busy ? 'Assigning…' : `Apply to ${count}`}
         </CapsuleButton>
-        <CapsuleButton variant="quiet" onClick={onClear}>Clear selection</CapsuleButton>
+        <CapsuleButton type="button" variant="quiet" onClick={onClear}>Clear selection</CapsuleButton>
       </div>
+      </form>
     </Glass>
   );
 }

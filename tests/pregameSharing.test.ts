@@ -46,14 +46,14 @@ describe('share endpoint authorization and allowance',()=>{
  it('uses verified owner identity and returns stable participant link',async()=>{
   const rpc=vi.fn(async()=>({data:[{share_code:'ABCDEFGH',next_revision:5,shared_at:'2026-09-01',tier:'free',used:1,allowance:1}],error:null}));
   mocks.clients.push(authClient(),{rpc}); const response=await invokeShare();
-  expect(rpc).toHaveBeenCalledWith('gridone_share_board',{p_contest_id:id,p_owner_id:id,p_expected_revision:4});
-  expect(await response.json()).toMatchObject({shared:true,viewerUrl:'/b/ABCDEFGH',sharedAt:'2026-09-01',revision:5,used:1});
+  expect(rpc).toHaveBeenCalledWith('gridone_share_free_board',{p_contest_id:id,p_owner_id:id,p_expected_revision:4});
+  expect(await response.json()).toMatchObject({shared:true,viewerUrl:'/b/ABCDEFGH',sharedAt:'2026-09-01',revision:5});
  });
- it('preserves revision conflict and upgrade handling',async()=>{
+ it('preserves revision conflict and masks legacy upgrade errors',async()=>{
   mocks.clients.push(authClient(),{rpc:async()=>({data:[],error:null})});
   const conflict=await invokeShare();expect(conflict.status).toBe(409);expect(await conflict.json()).toMatchObject({code:'REVISION_CONFLICT'});
   mocks.clients.push(authClient(),{rpc:async()=>({data:null,error:{message:'PUBLISH_ALLOWANCE_EXHAUSTED:gameday:5:5'}})});
-  const exhausted=await invokeShare();expect(exhausted.status).toBe(402);expect(await exhausted.json()).toMatchObject({used:5,allowance:5,upgradeTo:'org'});
+  const exhausted=await invokeShare();expect(exhausted.status).toBe(500);expect(await exhausted.json()).toEqual({error:'The board could not be shared. Please try again.'});
  });
 });
 const query=(data:any)=>{

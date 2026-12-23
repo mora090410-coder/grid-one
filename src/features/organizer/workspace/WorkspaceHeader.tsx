@@ -117,7 +117,7 @@ export default function WorkspaceHeader({
           <input
             ref={inputRef}
             aria-label="Board name"
-            className="font-display text-[34px] md:text-[44px] leading-[1.05] bg-transparent border-0 p-0 w-full text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-control"
+            className="font-display text-[26px] md:text-[34px] leading-[1.05] bg-transparent border-0 p-0 w-full text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-control"
             value={title}
             readOnly={isPublished}
             onChange={(e) => setTitle(e.target.value)}

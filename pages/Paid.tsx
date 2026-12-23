@@ -133,19 +133,32 @@ const Paid: React.FC = () => {
         setRetryKey(key => key + 1);
     };
 
+    if (!orderId) {
+        return (
+            <SitePage width="prose" withFooter={false}>
+                <PageMetadata title="Your boards | GridOne" description="Open your GridOne dashboard to find and manage your boards." path="/paid" noIndex />
+                <div className="flex flex-col gap-4">
+                    <h1 className="font-display text-[40px] leading-[1.05] text-fg md:text-[52px]">Your boards</h1>
+                    <p className="font-ui text-fg-2">GridOne is free to create, share and publish boards.</p>
+                    <Link className={primaryLink} to="/dashboard">Go to your boards</Link>
+                </div>
+            </SitePage>
+        );
+    }
+
     const paidReturnTo = orderId ? `/paid?order=${encodeURIComponent(orderId)}` : '/paid';
     const loginUrl = `/login?returnTo=${encodeURIComponent(paidReturnTo)}`;
 
     return (
         <SitePage width="prose" withFooter={false} mainProps={{ 'aria-live': 'polite' }}>
             <PageMetadata
-                title="Checkout status | GridOne"
-                description="Confirming your GridOne 2026 plan payment."
+                title="Historical payment status | GridOne"
+                description="Review a historical GridOne payment."
                 path="/paid"
                 noIndex
             />
             <div className="flex flex-col gap-4">
-                <Eyebrow>2026 plan</Eyebrow>
+                <Eyebrow>Historical payment</Eyebrow>
                 <h1 className="font-display text-[40px] leading-[1.05] text-fg md:text-[52px]">
                     {state === 'ready'
                         ? 'Plan ready.'

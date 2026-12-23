@@ -11,7 +11,8 @@ describe('Standalone sample board accessibility', () => {
   it('explores a real 100-square sample with keyboard-accessible details and truthful stages', () => {
     renderPage();
     const sample = screen.getByRole('region', { name: 'Interactive sample board' });
-    expect(within(sample).getAllByRole('gridcell')).toHaveLength(100);
+    const cells = within(sample).getAllByRole('gridcell');
+    expect(cells).toHaveLength(100);
     expect(within(sample).getByText('Select a numbered square to see its name and position.')).toBeVisible();
     expect(within(sample).getByText('Numbers not drawn')).toBeVisible();
     fireEvent.click(within(sample).getByRole('button', { name: 'Share' }));
@@ -20,12 +21,14 @@ describe('Standalone sample board accessibility', () => {
     fireEvent.click(within(sample).getByRole('button', { name: 'Game day' }));
     expect(within(sample).getByText(/Currently matching: Taylor M./)).toBeVisible();
     expect(within(sample).getByText(/No confirmed quarter results in this illustration/)).toBeVisible();
-    const cell = within(sample).getByRole('gridcell', { name: /Square 1, Taylor M\./ });
+    const cell = cells[0];
+    expect(cell).toHaveAccessibleName(/Square 1, Taylor M\./);
     fireEvent.click(cell);
     expect(within(sample).getByRole('status')).toHaveTextContent('Square 1 · Taylor M.');
     fireEvent.keyDown(cell, { key: 'ArrowRight' });
-    expect(within(sample).getByRole('gridcell', { name: /Square 2,/ })).toHaveFocus();
-    expect(within(sample).getAllByRole('gridcell').filter(el => el.tabIndex === 0)).toHaveLength(1);
+    expect(cells[1]).toHaveAccessibleName(/Square 2,/);
+    expect(cells[1]).toHaveFocus();
+    expect(cells.filter(el => el.tabIndex === 0)).toHaveLength(1);
     fireEvent.click(within(sample).getByRole('button', { name: 'Set up' }));
     expect(within(sample).getByText('Numbers not drawn')).toBeVisible();
   });

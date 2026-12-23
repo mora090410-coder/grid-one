@@ -36,7 +36,7 @@ export const userClient = (env: { VITE_SUPABASE_URL: string; VITE_SUPABASE_ANON_
 export const jsonResponse = (body: unknown, status = 200, headers?: Record<string, string>) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', ...headers },
   });
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -179,7 +179,11 @@ export const maskedError = (
   status = 500,
   headers?: Record<string, string>,
 ) => {
-  console.error(`${context}:`, error);
+  // Database and provider error messages can embed private board labels,
+  // scoped credentials or request identifiers. Keep only a recognized code.
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+  const knownCodes = new Set(['PGRST202','PGRST301','PGRST002','42501','42883','42P01','42703','23514','23505','57014','53300','08006']);
+  console.error(`${context}:`, { code: typeof code === 'string' && knownCodes.has(code) ? code : null });
   return jsonResponse({ error: message }, status, headers);
 };
 

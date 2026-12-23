@@ -12,7 +12,7 @@ import FullScreenLoading from '../components/loading/FullScreenLoading';
 import { Base, CapsuleButton, CrossfadeText, Eyebrow, Glass, CapsuleInput } from '../src/design/primitives';
 
 import { projectBoardTemplate } from '../src/features/organizer/repeat/boardTemplateModel';
-import { readCreateDraft, writeCreateDraft, clearCreateDraft } from '../src/features/organizer/create/createDraft';
+import { readCreateDraft, writeCreateDraft, clearCreateDraft, readCreateHandoff, writeCreateHandoff, clearCreateHandoff } from '../src/features/organizer/create/createDraft';
 import '../src/features/organizer/create/previewStage.css';
 import NumberSetsEditor from '../src/features/organizer/workspace/NumberSetsEditor';
 
@@ -25,7 +25,18 @@ const CreateContest: React.FC = () => {
     const [scoreTestMode, setScoreTestMode] = useState(false);
 
     const location = useLocation();
+    const resumeMarker = new URLSearchParams(location.search).get('resumeDraft');
     const [restored] = useState(() => {
+        try {
+            const original = readCreateDraft(sessionStorage);
+            if (!resumeMarker || sessionStorage.getItem('gridone_create_resume_marker') === resumeMarker) {
+                if (original.draft) return original;
+            }
+            const handoff = readCreateHandoff(localStorage, resumeMarker);
+            if (handoff.draft) return handoff;
+            if (resumeMarker) return {};
+        } catch { /* session storage still works in the original tab */ }
+        if (resumeMarker) return {};
         try { return readCreateDraft(sessionStorage); } catch { return { issue: 'unavailable' as const }; }
     });
     const [game, setGame] = useState<GameState>(() => {
@@ -45,7 +56,7 @@ const CreateContest: React.FC = () => {
     // Keep the preview through refresh and authentication; consume only after server success.
     useEffect(() => {
         let saved = false;
-        try { saved = writeCreateDraft(sessionStorage, { game, board }); } catch { /* blocked storage getter */ }
+        try { saved = writeCreateDraft(sessionStorage, { game, board }); if (resumeMarker && saved) sessionStorage.setItem('gridone_create_resume_marker', resumeMarker); } catch { /* blocked storage getter */ }
         setStorageUnavailable(!saved);
     }, [game, board]);
 
@@ -119,7 +130,13 @@ const CreateContest: React.FC = () => {
             let saved = false;
             try { saved = writeCreateDraft(sessionStorage, { game, board: finalBoard }); } catch { /* blocked storage getter */ }
             if (!saved) { setStorageUnavailable(true); return; }
-            const returnTo = encodeURIComponent(requestedScoreTestMode ? '/create?scoreTest=1' : '/create');
+            const params = new URLSearchParams();
+            if (requestedScoreTestMode) params.set('scoreTest', '1');
+            try {
+                const marker = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+                if (writeCreateHandoff(localStorage, { game, board: finalBoard }, marker)) { params.set('resumeDraft', marker); sessionStorage.setItem('gridone_create_resume_marker', marker); }
+            } catch { /* same-tab recovery remains available */ }
+            const returnTo = encodeURIComponent('/create' + (params.size ? '?' + params.toString() : ''));
             navigate(`/login?mode=signup&returnTo=${returnTo}`);
             return;
         }
@@ -150,6 +167,7 @@ const CreateContest: React.FC = () => {
             if (!data.poolId) throw new Error("No data returned from create flow.");
 
             clearCreateDraft();
+            try { sessionStorage.removeItem('gridone_create_resume_marker'); clearCreateHandoff(localStorage, resumeMarker); } catch { /* successful server create is authoritative */ }
             navigate(`/boards/${data.poolId}`);
         } catch (err: any) {
             console.error("Publish Error:", err);

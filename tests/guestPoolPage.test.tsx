@@ -127,9 +127,11 @@ describe('GuestPoolPage', () => {
       manage: vi.fn(),
     };
     show(transport);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     const square = await screen.findByRole('button', { name: /Square 1, available/i });
-    fireEvent.focus(window);
+    await act(async () => { fireEvent.focus(window); });
     await waitFor(() => expect(transport.snapshot).toHaveBeenCalledTimes(2));
+    expect(transport.snapshot).toHaveBeenNthCalledWith(2, { action: 'read' });
     fireEvent.click(square);
     await waitFor(() => expect(square).toHaveAttribute('aria-pressed', 'true'));
     await act(async () => { resolveRead(snapshot({ revision: 4, serverTime: '2026-09-20T18:00:01.000Z' })); });
@@ -276,7 +278,13 @@ describe('GuestPoolPage', () => {
     };
     show(transport);
     fireEvent.click(await screen.findByRole('button', { name: 'Release my claim' }));
+    expect(transport.manage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my squares' }));
+    expect(transport.manage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Release my claim' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm release' }));
     expect(await screen.findByText(/No squares currently claimed/)).toBeInTheDocument();
+    expect(transport.manage).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Choose squares' })).toBeInTheDocument();
     expect(screen.getByText('amber-river-maple-star')).toBeInTheDocument();
   });

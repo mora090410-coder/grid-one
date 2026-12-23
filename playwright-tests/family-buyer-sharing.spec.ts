@@ -59,14 +59,14 @@ test('family can share a stable buyer link without exposing private access', asy
     });
     await buyerPage.goto(buyerLink);
     await expect(buyerPage.getByRole('button', { name: 'Square 1, open' })).toBeVisible();
-    await expect(buyerPage.getByRole('button', { name: 'Square 2, taken', includeHidden: true })).toBeDisabled();
+    await expect(buyerPage.getByRole('button', { name: 'Square 2, unavailable', includeHidden: true })).toBeDisabled();
     expect(claimed).toBe('');
     await buyerPage.getByRole('button', { name: 'Square 1, open' }).click();
     await buyerPage.getByLabel('Your name, as it shows on the board').fill('QA Buyer');
     await buyerPage.getByRole('button', { name: 'Claim my square' }).click();
     await expect(buyerPage.getByRole('heading', { name: 'You’re on the board' })).toBeVisible();
     await buyerPage.reload();
-    await expect(buyerPage.getByRole('button', { name: 'Square 1, taken', includeHidden: true })).toBeDisabled();
+    await expect(buyerPage.getByRole('button', { name: 'Square 1, unavailable', includeHidden: true })).toBeDisabled();
     await page.reload();
     await expect(page.getByLabel('Name on square 1')).toHaveValue('QA Buyer');
   } finally {

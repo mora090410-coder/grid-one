@@ -43,7 +43,7 @@ The organizer workspace at `/boards/:boardId` moves through eight phases, evalua
 7. **Game Day:** Automatic ESPN scoring with explicit authority and freshness, plus a manual override the organizer controls.
 8. **Final Record:** Durably resolve Q1, Q2, Q3, and Final winners and deliver verified notifications exactly once.
 
-Boards require at least one assigned square before publication. Remaining open squares require explicit acknowledgement. An open-square milestone resolves as an OPEN result with no winner email and no automatic rollover. Published sold-square labels may change only through a viewer-visible audited correction carrying before/after value, timestamp, and reason.
+Boards require at least one assigned square before publication. Remaining open squares require explicit acknowledgement. An open-square milestone resolves as an OPEN result with no winner email and no automatic rollover. Published square labels are locked at kickoff. Before kickoff, use the organizer's audited correction path; resolved milestone score corrections remain reasoned and viewer-visible.
 
 Use `docs/organizer-journey-contract.md` for the exact control names, phase criteria, persistence and recovery, and correction boundaries.
 

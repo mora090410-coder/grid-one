@@ -12,6 +12,7 @@ export interface SquareSheetProps {
   meta?: EntryMeta;
   availability?: SquareAvailability;
   isPublished: boolean;
+  nameLocked?: boolean;
   hasNextOpen: boolean;
   onSave: (index: number, name: string, meta: EntryMeta, advance: boolean, allocationLabel?: string | null, availability?: SquareAvailability) => void;
   onClose: () => void;
@@ -28,7 +29,7 @@ const PAID_OPTIONS: { value: PaidStatus; label: string }[] = [
 const PUBLISHED_HELPER = 'This board is published. Renaming a square is recorded in the board history and updates the shared link right away.';
 
 /** Bottom sheet for editing a display name and payment while retaining responsibility to one square. */
-export default function SquareSheet({ open, index, name, allocationLabel, availability, meta, isPublished, hasNextOpen, onSave, onClose }: SquareSheetProps) {
+export default function SquareSheet({ open, index, name, allocationLabel, availability, meta, isPublished, nameLocked = false, hasNextOpen, onSave, onClose }: SquareSheetProps) {
   const [nameValue, setNameValue] = useState(name);
   const [paidStatus, setPaidStatus] = useState<PaidStatus>(meta?.paid_status ?? 'unknown');
   const [formError, setFormError] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export default function SquareSheet({ open, index, name, allocationLabel, availa
 
   const save = (advance: boolean) => {
     if (index === null || nameValue.trim().length > 80) return;
-    if (isBlankOpenSquareSave(name, nameValue)) {
+    if (!nameLocked && isBlankOpenSquareSave(name, nameValue)) {
       setFormError(OPEN_SQUARE_NAME_REQUIRED);
       return;
     }
@@ -90,7 +91,7 @@ export default function SquareSheet({ open, index, name, allocationLabel, availa
   return (
     <Sheet open={open} onClose={onClose} title={`Square ${(index ?? 0) + 1}`}>
       <div className="flex flex-col gap-5">
-        {isPublished && <p className="font-ui text-[14px] text-fg-2">{PUBLISHED_HELPER}</p>}
+        {isPublished && <p className="font-ui text-[14px] text-fg-2">{nameLocked ? "Names are locked at kickoff. You can still update private payment notes." : PUBLISHED_HELPER}</p>}
         <CapsuleInput
           label="Name on the board"
           maxLength={80}
@@ -100,6 +101,7 @@ export default function SquareSheet({ open, index, name, allocationLabel, availa
             if (formError) setFormError(null);
           }}
           onKeyDown={onNameKeyDown}
+          readOnly={nameLocked}
           autoFocus
           aria-invalid={formError ? true : undefined}
           aria-describedby={formError ? 'square-name-error' : undefined}
@@ -108,7 +110,7 @@ export default function SquareSheet({ open, index, name, allocationLabel, availa
         {allocationLabel && (
           <div className="font-ui text-[14px] text-fg-2">
             <p>Responsible person or family: <span className="text-fg">{allocationLabel}</span></p>
-            <p>Changing the name on the board keeps this responsibility unchanged.</p>
+            {!nameLocked && <p>Changing the name on the board keeps this responsibility unchanged.</p>}
           </div>
         )}
         <div className="flex flex-col gap-2">

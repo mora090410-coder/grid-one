@@ -117,7 +117,7 @@ describe('Login', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create organizer account' }));
 
     expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeInTheDocument();
-    expect(screen.getByText('Check your email for the confirmation link!')).toBeInTheDocument();
+    expect(screen.getByText(/If this address can register, check your email for a confirmation link/i)).toBeInTheDocument();
   });
 
   it('sends an adopt-draft session on to the dashboard', async () => {
@@ -138,6 +138,14 @@ describe('NotFound', () => {
 });
 
 describe('Paid', () => {
+  it('offers the board dashboard without implying a checkout is required', async () => {
+    renderAt(<Paid />, '/paid');
+    expect(await screen.findByRole('heading', { name: 'Your boards' })).toBeInTheDocument();
+    expect(screen.getByText(/GridOne is free to create, share and publish/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to your boards' })).toHaveAttribute('href', '/dashboard');
+    expect(screen.queryByText(/missing its checkout order|2026 plan|Finishing checkout/i)).not.toBeInTheDocument();
+  });
+
   it('announces the checking state politely', async () => {
     renderAt(<Paid />, '/paid?order=order-1');
     expect(await screen.findByRole('heading', { name: 'Finishing checkout.' })).toBeInTheDocument();
@@ -159,4 +167,28 @@ describe('legal pages', () => {
     expect(screen.getByText('Last updated: July 28, 2026')).toBeInTheDocument();
     unmount();
   });
+});
+
+it('keeps the create resume marker in a same-origin confirmation redirect and does not reveal account existence', async () => {
+  mocks.signUp.mockResolvedValue({ data: { user: { identities: [] } }, error: null });
+  renderAt(<Login />, '/login?mode=signup&returnTo=%2Fcreate%3FresumeDraft%3Dprivate-marker');
+  fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'organizer@example.test' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'abcdef' } });
+  fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'abcdef' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create account and start board' }));
+  expect(await screen.findByRole('heading', {name:'Check your inbox'})).toBeVisible();
+  expect(mocks.signUp.mock.calls[0][0].options.emailRedirectTo).toBe(window.location.origin + '/create?resumeDraft=private-marker');
+  expect(screen.queryByText(/already registered/i)).not.toBeInTheDocument();
+});
+
+it('uses the same confirmation screen for a duplicate signup provider error', async () => {
+  mocks.signUp.mockResolvedValue({ data: { user: null }, error: { code: 'user_already_exists', message: 'User already registered' } });
+  renderAt(<Login />, '/login?mode=signup&returnTo=%2Fcreate');
+  fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'organizer@example.test' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'abcdef' } });
+  fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'abcdef' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create account and start board' }));
+  expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+  expect(screen.queryByText(/already exists|already registered/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

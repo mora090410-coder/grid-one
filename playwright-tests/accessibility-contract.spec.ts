@@ -592,8 +592,7 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
     await openBoardTask(page, 'Game & settings');
     await page.getByLabel('Board name').fill('Conflicting title');
     await page.getByLabel('Board name').press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Game & settings' }).getByRole('status').filter({ hasText: 'Save failed' })).toBeVisible();
-    await page.getByRole('dialog', { name: 'Game & settings' }).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('#organizer-header').getByRole('status').filter({ hasText: 'Save failed' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Board actions', exact: true })).toHaveAccessibleDescription(/Save failed/);
     await openBoardTask(page, 'Game & settings');
     await page.getByLabel('Board name').fill('Conflicting title again');

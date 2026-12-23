@@ -152,7 +152,6 @@ test('organizer copied public link carries the saved title to a signed-out phone
   await openBoardTask(page, 'Game & settings');
   await page.getByLabel('Board name').fill('Lincoln PTO Football Squares');
   await page.getByLabel('Board name').press('Enter');
-  await page.getByRole('dialog', { name: 'Game & settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByRole('button', { name: 'Next: Preview and publish', exact: true }).click();
   await page.getByRole('dialog', { name: 'Private preview — sharing is off' }).getByRole('button', { name: 'Review and publish', exact: true }).click();
