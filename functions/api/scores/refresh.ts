@@ -38,7 +38,11 @@ const embeddedScoreState = (contest: any) => {
 };
 
 export const onRequestPost: PagesFunction = async ({ request, env }) => {
-  if (!env.CRON_SECRET || !env.SUPABASE_SERVICE_ROLE_KEY || !env.VITE_SUPABASE_URL) {
+  const missingBindings = (['CRON_SECRET', 'SUPABASE_SERVICE_ROLE_KEY', 'VITE_SUPABASE_URL'] as const)
+    .filter((name) => !env[name]);
+  if (missingBindings.length > 0) {
+    // Keep the public error generic. Log only fixed binding names, never values.
+    console.error('Score refresh configuration missing:', missingBindings);
     return json({ error: 'Score refresh scheduler is not configured.' }, 503);
   }
   const bearer = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') || '';
