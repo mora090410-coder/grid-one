@@ -138,12 +138,10 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
     const validPair = isValidAxis(payload.board.leftAxis) && isValidAxis(payload.board.topAxis);
     const sideAxis = validPair ? payload.board.leftAxis : null;
     const topAxis = validPair ? payload.board.topAxis : null;
-    if (scoreTestMode && !env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!env.SUPABASE_SERVICE_ROLE_KEY) {
       return jsonResponse({ error: 'Server configuration is incomplete.' }, 503);
     }
-    const writeClient = scoreTestMode
-      ? adminClient(env)
-      : supabase;
+    const writeClient = adminClient(env);
 
     const { data, error } = await writeClient
       .from('contests')

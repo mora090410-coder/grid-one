@@ -67,7 +67,7 @@ export interface PickAnswer { square: number; name: string; coordinate: string; 
 export function pickAnswer(index: number): PickAnswer {
   const row = Math.floor(index / 10), column = index % 10;
   const name = SQUARES[index] || 'Open square';
-  const coordinate = `KC ${LEFT_AXIS[row]} × PHI ${TOP_AXIS[column]}`;
+  const coordinate = `PHI ${TOP_AXIS[column]} × KC ${LEFT_AXIS[row]}`;
   const matchesNow = index === NOW_SQUARE;
   const scenarios = CANDIDATES.get(index);
   let answer: string;

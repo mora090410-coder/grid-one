@@ -56,7 +56,7 @@ it('loads guest occupancy by canonical board UUID and overlays holds on the publ
   await waitFor(() => expect(m.channel).toHaveBeenCalledWith('pool:11111111-1111-4111-8111-111111111111'));
   expect(await screen.findByRole('gridcell', { name: /Square 1.*temporarily held/i })).toBeInTheDocument();
   expect(screen.getByRole('gridcell', { name: /Square 2, Jamie Guest.*claimed through a guest link/i })).toBeInTheDocument();
-  expect(screen.getByText('Squares with names').previousElementSibling).toHaveTextContent('1 / 100');
+  expect(screen.getByText('Buyer names recorded').previousElementSibling).toHaveTextContent('1 / 100');
 });
 
 it('keeps the normal sales view when guest occupancy is gated off', async () => {

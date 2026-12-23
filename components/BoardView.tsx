@@ -282,7 +282,7 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
     const renderMainContent = (previewMode = false) => (
         <div className="flex-1 min-h-0">
             {isShared && !isPublished && !previewMode ? (
-                <React.Suspense fallback={<FullScreenLoading />}><SalesBoardViewer game={game} board={publicSalesBoard} updatedAt={currentGuestSnapshot?.serverTime ?? updatedAt}
+                <React.Suspense fallback={<FullScreenLoading />}><SalesBoardViewer game={game} board={publicSalesBoard} selectedPlayer={selectedPlayer} updatedAt={currentGuestSnapshot?.serverTime ?? updatedAt}
                     onRefresh={() => guestFeatureAvailable === true ? guestSync.invalidate() : urlPoolId ? void loadPoolData(urlPoolId, { background: true }) : undefined}
                     refreshing={refreshing} error={refreshError ? `Showing the last saved board. ${refreshError}` : null}
                     organizerHref={ownedPublicBoardId ? `/boards/${ownedPublicBoardId}` : undefined}

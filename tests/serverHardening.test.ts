@@ -126,30 +126,14 @@ describe('allowance errors share one copy table', () => {
     return shareBoard({ request: post(`https://example.test/api/pools/${ID}/share`, JSON.stringify({ revision: 4 })), env, params: { id: ID } });
   };
 
-  it('tells an exhausted Organization organizer the 50-board limit with no upgrade', async () => {
-    const body = await (await publishWith('PUBLISH_ALLOWANCE_EXHAUSTED:org:50:50')).json();
-    expect(body).toEqual({
-      code: 'PUBLISH_ALLOWANCE_EXHAUSTED',
-      error: 'Your Organization plan has published all 50 boards for this season.',
-      tier: 'org', used: 50, allowance: 50, upgradeTo: null,
-    });
-  });
-
-  it('names the inactive plan instead of the Game Day limit', async () => {
-    const org = await (await publishWith('PUBLISH_ENTITLEMENT_INACTIVE:org:3:50')).json();
-    expect(org).toMatchObject({ code: 'PUBLISH_ENTITLEMENT_INACTIVE', upgradeTo: 'org' });
-    expect(org.error).toMatch(/Organization plan is no longer active/);
-    const gameday = await (await publishWith('PUBLISH_ENTITLEMENT_INACTIVE:gameday:2:5')).json();
-    expect(gameday).toMatchObject({ upgradeTo: 'gameday' });
-    expect(gameday.error).toMatch(/Game Day plan is no longer active/);
-  });
-
-  it('gives share and publish the same answer for the same allowance edge', async () => {
+  it('does not advertise retired paid tiers when legacy allowance errors occur', async () => {
     for (const message of ['PUBLISH_ALLOWANCE_EXHAUSTED:gameday:5:5', 'PUBLISH_ALLOWANCE_EXHAUSTED:org:50:50', 'PUBLISH_ENTITLEMENT_INACTIVE:org:1:50']) {
-      const published = await (await publishWith(message)).json();
+      const published = await publishWith(message);
       const shared = await shareWith(message);
-      expect(shared.status).toBe(402);
-      expect(await shared.json()).toEqual(published);
+      expect(published.status).toBe(500);
+      expect(shared.status).toBe(500);
+      expect(await published.json()).toEqual({error:'The board could not be published. Please try again.'});
+      expect(await shared.json()).toEqual({error:'The board could not be shared. Please try again.'});
     }
   });
 });
@@ -408,13 +392,13 @@ describe('public share-code reads never authenticate', () => {
 });
 
 describe('external providers have timeouts and stay private', () => {
-  const scanEnv = { ...env, GEMINI_API_KEY: 'gemini-secret-key', OCR_MODEL: 'gemini-test' };
+  const scanEnv = { ...env, GEMINI_API_KEY: 'gemini-secret-key', OCR_MODEL: 'gemini-test', GUEST_INVITE_SECRET: 'rate-limit-secret-at-least-32-chars' };
   const image = JSON.stringify({ image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1sAAAAASUVORK5CYII=' });
 
   it('sends the Gemini key in a header with a timeout signal', async () => {
     const fetchMock = vi.fn(async (..._args: any[]) => new Response(JSON.stringify({ candidates: [] }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
-    mocks.clients.push(authClient());
+    mocks.clients.push(authClient(), {rpc: async()=>({data:true,error:null})});
     await scanBoard({ request: post('https://x.test/api/boards/scan', image), env: scanEnv });
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).not.toContain('gemini-secret-key');
@@ -426,7 +410,7 @@ describe('external providers have timeouts and stay private', () => {
   it('does not forward the provider error text', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: { message: 'API key gemini-secret-key quota exceeded for project 1234' } }), { status: 429 })));
-    mocks.clients.push(authClient());
+    mocks.clients.push(authClient(), {rpc: async()=>({data:true,error:null})});
     const response = await scanBoard({ request: post('https://x.test/api/boards/scan', image), env: scanEnv });
     expect(response.status).toBe(502);
     const text = await response.text();
@@ -437,7 +421,7 @@ describe('external providers have timeouts and stay private', () => {
   it('maps a scan timeout to a masked 502', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('The operation timed out.', 'TimeoutError'); }));
-    mocks.clients.push(authClient());
+    mocks.clients.push(authClient(), {rpc: async()=>({data:true,error:null})});
     const response = await scanBoard({ request: post('https://x.test/api/boards/scan', image), env: scanEnv });
     expect(response.status).toBe(502);
     expect(await response.text()).not.toContain('timed out');
@@ -480,7 +464,7 @@ describe('one season source of truth', () => {
   it('creates boards in the configured season', async () => {
     mocks.fetchScheduledGameById.mockResolvedValue(scheduled);
     const insert = vi.fn(() => ({ select: () => ({ single: async () => ({ data: { id: ID, share_code: 'ABCDEFGH', revision: 1 }, error: null }) }) }));
-    mocks.clients.push(authClient(undefined, { from: vi.fn(() => ({ insert })) }));
+    mocks.clients.push(authClient(), {from: vi.fn(() => ({ insert }))});
     const response = await poolsModule.onRequestPost({
       request: post('https://x.test/api/pools', JSON.stringify({ game: { title: 'Board', gameExternalId: scheduled.id }, board: { squares: Array.from({ length: 100 }, () => []) } })),
       env: { ...env, GRIDONE_SEASON: '2027' },

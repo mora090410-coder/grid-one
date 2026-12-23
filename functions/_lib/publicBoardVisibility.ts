@@ -45,6 +45,9 @@ export const publicBoardNotFoundResponse = (headers?: HeadersInit) => {
   const responseHeaders = new Headers(headers);
   if (!responseHeaders.has('Content-Type')) responseHeaders.set('Content-Type', 'application/json');
   if (!responseHeaders.has('Cache-Control')) responseHeaders.set('Cache-Control', 'no-store');
+  responseHeaders.set('X-Content-Type-Options', 'nosniff');
+  responseHeaders.set('Referrer-Policy', 'no-referrer');
+  responseHeaders.set('X-Robots-Tag', 'noindex, nofollow');
   return new Response(PUBLIC_BOARD_NOT_FOUND_TEXT, {
     status: 404,
     headers: responseHeaders,

@@ -11,7 +11,7 @@ Control names document the current accessible interface and should agree with im
 
 The organizer is a volunteer, not an administrator. The current workspace is one page rather than a wizard, with the board visible and the current phase and next action in a status island. This is a production mechanism, not a ban on alternative journeys. Explore improvements by organizer success, clarity, recovery, and trust; keep unchanged production controls until an approved, reversible implementation coordinates contracts, tests, and rendered accessibility/integrity evidence. Privacy, payment independence, publication, and score-authority boundaries remain binding.
 
-Building, editing, previewing, and redrawing are free and reversible. **Publication is the trust boundary.** Before it, nothing is public and almost everything is editable. After it, the viewer record is stable and change happens only through an audited, viewer-visible correction.
+Building, editing, previewing, and redrawing are free and reversible. **Publication is the number-lock boundary.** Shared selling boards expose only the approved public projection. After publication the viewer record is stable, labels lock at kickoff, and milestone score corrections are audited and viewer-visible.
 
 ## Composition
 
@@ -30,7 +30,6 @@ Building, editing, previewing, and redrawing are free and reversible. **Publicat
 | Tools | `BoardToolsCard` | `Board tools` |
 | Seller links | `sellers/SellerLinksCard` | region `Send seller links`; `Get seller links`, list `Seller links`, `Share {label}’s link`, `New link for {label}`, `Copy all links`, `Update for new sellers` |
 | Preview → publish | `PreviewSheet` → `PublishSheet` → `PublishedSheet` | dialogs `Private preview — sharing is off`, `Publish viewer link`, `Published` |
-| Upgrade | `UpgradeSheet` | `Season plans` header action before allowance exhaustion; dialog `Choose a plan`, `Season plan` radio group, `Continue to Organization checkout` |
 | Game day | `gameday/SharePanel`, `ScoreAuthorityCard`, `CorrectionsCard`, `DeliveryIssuesCard`, `FinalRecordCard` | `Public board`, `Score authority`, `Correct a published result`, `Review delivery issue`, `Final record` |
 
 Board state lives in `useWorkspaceDraft`. Selection lives in `selection.ts`. The draw lives in `secureDraw.ts`. Publication lives in `publishBoard.ts`.
@@ -87,9 +86,9 @@ Primary action once the axes are committed: **`Preview and publish`** (or **`Rev
 
 ### 5. Go Live
 
-`Review and publish` opens the modal `Publish viewer link` (`aria-modal="true"`). Initial focus is on `Cancel` — the least destructive action. The dialog summarizes, in this order: `Board name`, `Matchup`, `Kickoff`, `Squares` as `{n} assigned · {n} OPEN`, `Top axis`, `Side axis`, `What becomes public`, `What remains private`, and the entitlement line `{n} of {n} published this season · {tier}`. `Open squares stay OPEN on the shared board.` when any remain.
+`Review and publish` opens the modal `Publish viewer link` (`aria-modal="true"`). Initial focus is on `Cancel` — the least destructive action. The dialog summarizes, in this order: `Board name`, `Matchup`, `Kickoff`, `Squares` as `{n} assigned · {n} OPEN`, `Top axis`, `Side axis`, `What becomes public`, `What remains private`. `Open squares stay OPEN on the shared board.` when any remain.
 
-The confirming button is **`Publish viewer link`**. Publication is atomic (`010_atomic_board_publish.sql`) and mints the share code. If the tier allowance is spent, `UpgradeSheet` (`Choose a plan`) offers `Game Day · up to 5 boards` and `Organization · up to 50 boards`, with `Organization name` where it applies, and `Not now`.
+The confirming button is **`Publish viewer link`**. Publication is atomic (`010_atomic_board_publish.sql`) and mints the share code. Creation, sharing and publication are free and have no commercial allowance.
 
 Success opens the `Published` sheet: `Copy link`, `Open public board`, the QR code, and `Manage board`. The island's primary action becomes `Copy link`.
 
@@ -117,7 +116,7 @@ Success opens the `Published` sheet: `Copy link`, `Open public board`, the QR co
 
 **Allowed before kickoff:** filling OPEN squares, payout descriptions and board rules.
 
-**Allowed as an audited public correction:** a published square's public label (`renamePublishedSquare`, `024_published_square_rename.sql`) and a resolved milestone's score (`functions/api/pools/[id]/milestones/[milestone]/correct.ts`). Each records the before value, the after value, the timestamp, and the organizer's stated reason, shows the change to viewers, and emails both the previous and the current winner.
+**Allowed as a correction:** a published square's public label before kickoff only (audited internally), and a resolved milestone's score via the existing reasoned, viewer-visible correction path. The latter records before and after values, timestamp and reason, and handles winner notices. Names cannot be changed after kickoff.
 
 **Never allowed after publication:** redrawing or editing the axis digits, changing the scheduled game, reassigning a sold square to a different person without a correction, deleting the audit history, or silently editing a resolved result.
 
@@ -206,7 +205,7 @@ Payment-only writes preserve all other private metadata and public board fields.
 
 OrganizerIsland now uses shared ContextNotch in the reserved top strip. Board / Payments / Share select one attached detail before publication; Game / Results / Share replace those modules after publication. Assignment ring means assigned squares out of 100, never payment completion. Payments details retain paid/unpaid/not-asked square counts and the private-note disclosure, opening the existing sheet via Open payments. After publication Payments remains a workspace action, not a game-day module.
 
-Existing organizerIslandModel issue priority and lifecycle labels/disabled callbacks remain authoritative. Before publication the lifecycle primary action remains below the selected detail. After publication only actionable score or delivery issues retain a global review action; Copy link and Open public board belong inside Share. Share never publishes, enables sharing, or copies automatically. Game shows the score, period and authority inline with an explicit score-authority action. Results shows all four milestone summaries inline; published records expose an explicitly labeled Correct a published result action targeting the existing correction surface. Empty and pending results never imply a winner. Hover preview is now supported only on fine hover pointers, with explicit pin/unpin/close; optional cancellable touch hold remains. Existing confirmations, entitlement gates and private metadata boundaries are unchanged.
+Existing organizerIslandModel issue priority and lifecycle labels/disabled callbacks remain authoritative. Before publication the lifecycle primary action remains below the selected detail. After publication only actionable score or delivery issues retain a global review action; Copy link and Open public board belong inside Share. Share never publishes, enables sharing, or copies automatically. Game shows the score, period and authority inline with an explicit score-authority action. Results shows all four milestone summaries inline; published records expose an explicitly labeled Correct a published result action targeting the existing correction surface. Empty and pending results never imply a winner. Hover preview is now supported only on fine hover pointers, with explicit pin/unpin/close; optional cancellable touch hold remains. Existing confirmations, free publication gates and private metadata boundaries are unchanged.
 
 
 ## Guest claim links (local implementation; default off, legacy)
@@ -253,3 +252,7 @@ fabricated Saved state or placeholder board modules. Board tasks continue throug
 their original callbacks, confirmations, revision/permission checks, recovery,
 and unsaved-edit handling. No ownership, payments, assignments, numbers, scoring,
 or public-homepage behavior changes as part of this presentation work.
+
+## Family and seller recovery invariant
+
+Family responsibility is independent of purchaser names and availability. A scoped family square is claimable when blank and explicitly offered, or when it contains only that family's placeholder and is not explicitly unavailable; buyer names and multi-name legacy records are protected. Successful claims set unavailable in the same transaction. Releasing a name to sale must deliberately clear the name and set availability together, preserving responsibility and private payment status. A name correction alone never reopens a square. Scoped reads and mutations uphold revision, lock, expiry and revocation checks. Seller read and claim eligibility must agree; concurrent claims produce one winner. Never rotate links or retry an uncertain mutation automatically. Keep existing links displayed on refresh failure, reconcile before retrying, and retain revision-conflicted edits for explicit review.

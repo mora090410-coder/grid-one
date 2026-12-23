@@ -9,7 +9,6 @@ const liveCopyFiles = [
   'src/features/homepage/cinematic/CinematicHomepage.tsx',
   'src/features/homepage/sections/Footer.tsx',
   'src/features/homepage/cinematic/cinematicModel.ts',
-  'src/features/homepage/sections/TrySampleSection.tsx',
   'src/features/homepage/sections/PriceAndClose.tsx',
   'src/features/site/SiteHeader.tsx',
   'src/features/site/SiteFooter.tsx',

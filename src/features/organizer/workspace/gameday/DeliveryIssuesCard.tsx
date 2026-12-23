@@ -13,9 +13,9 @@ const KIND_LABEL: Record<NotificationDeliveryIssue['notificationKind'], string> 
   correction_current: 'Correction email (current winner)',
 };
 
-/** Nothing renders when there are no notification delivery issues to review. */
+/** Always explain the current delivery state when opened. */
 export default function DeliveryIssuesCard({ issues }: DeliveryIssuesCardProps) {
-  if (!issues.length) return null;
+  if (!issues.length) return <Glass padding="lg"><p role="status">No email delivery issues. Winner emails that fail will show up here.</p></Glass>;
 
   return (
     <Glass padding="lg" className="flex flex-col gap-3">

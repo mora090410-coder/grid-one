@@ -274,3 +274,25 @@ describe('authenticated draft adoption', () => {
     expect(draft.board.squares.flat()).toEqual([]);
   });
 });
+
+it('restores a matching auth handoff in a separate tab and clears it only after server create', async () => {
+  mocks.signedIn = false;
+  localStorage.clear();
+  const original = renderPage();
+  fireEvent.change(screen.getByLabelText('Board name'), { target: { value: 'Cross-tab board' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Select test game' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+  expect(await screen.findByRole('heading', {name:'Sign up'})).toBeVisible();
+  const marker = JSON.parse(localStorage.getItem('gridone_create_auth_handoff_v1')!).marker;
+  original.unmount();
+  sessionStorage.clear();
+  mocks.signedIn = true;
+  const fetch = vi.fn(async () => new Response(JSON.stringify({poolId:'created-cross-tab'}), {status:200}));
+  vi.stubGlobal('fetch',fetch);
+  render(<MemoryRouter initialEntries={['/create?resumeDraft='+marker]}><Routes><Route path="/create" element={<CreateContest/>}/><Route path="/boards/:boardId" element={<h1>Board workspace</h1>}/></Routes></MemoryRouter>);
+  expect(screen.getByLabelText('Board name')).toHaveValue('Cross-tab board');
+  expect(localStorage.getItem('gridone_create_auth_handoff_v1')).not.toBeNull();
+  fireEvent.click(screen.getByRole('button', {name:'Create board'}));
+  expect(await screen.findByRole('heading', {name:'Board workspace'})).toBeVisible();
+  expect(localStorage.getItem('gridone_create_auth_handoff_v1')).toBeNull();
+});

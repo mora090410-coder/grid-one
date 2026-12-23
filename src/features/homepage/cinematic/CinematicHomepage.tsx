@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { SiteHeader } from '../../site/SiteHeader';
 import { quietLink, trackViewDemo } from '../sections/cta';
 import { PrimaryCtaLink } from '../sections/PrimaryCtaLink';
-import { CHAPTERS, LIVE_SCORE, NOW_SQUARE, SQUARES, initials, pickAnswer, clamp } from './cinematicModel';
+import { CANDIDATES, CHAPTERS, LIVE_SCORE, NOW_SQUARE, SQUARES, initials, pickAnswer, clamp } from './cinematicModel';
 import type { BoardScene } from './boardScene';
 import './cinematic.css';
 
@@ -183,6 +183,11 @@ export function CinematicHomepage() {
             {chapter === 2 && <div className="cine-inspector" aria-label="Inspect sample squares">
               <p className="cine-pick" aria-live="polite" aria-atomic="true"><strong>Square {answer.square} · {answer.name}</strong><span>{answer.coordinate}. {answer.answer}</span></p>
               <div className="cine-inspect-actions"><button type="button" disabled={picked === 0} onClick={() => setPicked(value => clamp(value - 1, 0, 99))}>Previous square</button><button type="button" disabled={picked === 99} onClick={() => setPicked(value => clamp(value + 1, 0, 99))}>Next square</button></div>
+              {mode === 'static' && <div className="cine-inspect-actions" role="group" aria-label="Sample square shortcuts">
+                <button type="button" onClick={() => setPicked(NOW_SQUARE)}>Current match</button>
+                <button type="button" onClick={() => setPicked([...CANDIDATES.keys()][0] ?? NOW_SQUARE)}>One score away</button>
+                <button type="button" onClick={() => setPicked(SQUARES.indexOf(''))}>Open square</button>
+              </div>}
             </div>}
           </article>
         </section>

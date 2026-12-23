@@ -31,7 +31,7 @@ export const parseSellerView = (value: unknown): SellerView | null => {
   const cells: SellerCell[] = [];
   for (const cell of raw.cells) {
     const item = cell as Record<string, unknown> | null;
-    if (!item || !Number.isInteger(item.index) || (item.index as number) < 0 || (item.index as number) > 99 || typeof item.available !== 'boolean') return null;
+    if (!item || !Number.isInteger(item.index) || (item.index as number) < 0 || (item.index as number) > 99 || typeof item.available !== 'boolean' || cells.some(cell => cell.index === item.index)) return null;
     cells.push({ index: item.index as number, available: item.available });
   }
   return {

@@ -19,14 +19,14 @@
     "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "7.18.2",
+    "react-router-dom": "7.18.5",
     "stripe": "^20.2.0",
     "three": "0.186.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@cloudflare/workers-types": "5.20261102.1",
-    "@google/design.md": "0.4.0",
+    "@google/design.md": "0.5.0",
     "@playwright/test": "^1.59.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@testing-library/jest-dom": "^6.9.1",
@@ -42,9 +42,9 @@
     "postcss": "8.5.26",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.7.2",
-    "vite": "6.4.5",
+    "vite": "6.4.6",
     "vitest": "4.1.12",
-    "wrangler": "4.156.2"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "picomatch": "4.0.4",

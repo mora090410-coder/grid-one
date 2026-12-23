@@ -85,7 +85,7 @@ const YourSquaresSummary: React.FC<YourSquaresSummaryProps> = ({ board, game, li
               <div className="flex flex-col gap-1 min-w-0">
                 <span className="font-mono tabular-nums text-[15px] text-fg"><span className="sr-only">{topLabel} column {row.top} × {leftLabel} row {row.left}</span><span aria-hidden="true">{topLabel} column <RollingDigit value={row.top} index={0} /> × {leftLabel} row <RollingDigit value={row.left} index={1} /></span></span>
                 <span className="font-ui text-[14px] text-fg-2">
-                  {row.matchesCurrent ? (lastKnown ? 'Matches the last-known score.' : live?.state === 'post' ? 'Matches the final score.' : 'Matches the current score.') : row.nextLabels.length ? `Next score: ${row.nextLabels[0]}` : 'Not one score away yet.'}
+                  {row.matchesCurrent ? (lastKnown ? 'Matches the last-known score.' : live?.state === 'post' ? 'Matches the final score.' : 'Matches the current score.') : row.nextLabels.length ? `Next score: ${row.nextLabels.join(', ')}` : 'Not one score away yet.'}
                 </span>
               </div>
               {hasValidAxes(board) && row.top !== null && row.left !== null && (

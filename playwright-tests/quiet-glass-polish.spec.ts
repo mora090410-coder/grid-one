@@ -44,15 +44,13 @@ for (const width of [320, 390, 1280]) test(`Board actions modal reflows and cont
   }
 });
 
-test('opening Payments from settings leaves no native dialog trapping the task', async ({ page }) => {
+test('opening Payments from the workspace header leaves no native dialog trapping the task', async ({ page }) => {
   await installOrganizerBoard(page); await page.goto(`/boards/${boardId}`);
-  await page.getByRole('button', { name: 'Board actions', exact: true }).click();
-  await page.getByRole('dialog', { name: /Board actions$/ }).getByRole('button', { name: 'Game & settings', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Game & settings', exact: true }).getByRole('button', { name: 'Payments', exact: true }).click();
+  await page.getByRole('button', { name: 'Payment notes', exact: true }).click();
   const payments = page.getByRole('dialog', { name: 'Payments', exact: true });
   await expect(payments).toBeVisible();
   await payments.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Board actions', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Payment notes', exact: true })).toBeFocused();
 });
 
 test('demo uses liquid materials and identifies scores as simulated', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { adminClient, jsonResponse, readJsonObject, type SupabaseEnv } from '../_lib/http';
+import { requestIp, requestRateLimit } from '../_lib/requestRateLimit';
 import { validateInstrumentationEvent } from '../../src/features/instrumentation/eventSchema';
 
 /**
@@ -9,9 +10,9 @@ import { validateInstrumentationEvent } from '../../src/features/instrumentation
  */
 export const EVENT_BODY_LIMIT_BYTES = 2048;
 
-type Context = { request: Request; env: SupabaseEnv };
+type Context = { request: Request; env: SupabaseEnv & { SELLER_CLAIM_SECRET?: string; GUEST_INVITE_SECRET?: string } };
 
-const noContent = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+const noContent = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 const unavailable = () => jsonResponse({ error: 'Events are temporarily unavailable.' }, 503);
 
 export const onRequestPost = async ({ request, env }: Context) => {
@@ -23,12 +24,15 @@ export const onRequestPost = async ({ request, env }: Context) => {
 
   if (!env.SUPABASE_SERVICE_ROLE_KEY) return unavailable();
 
+  const rate = await requestRateLimit(env, [[`events:ip:${requestIp(request)}`, 120]], 60);
+  if (rate === 'limited') return noContent();
+  if (rate !== 'allowed') return unavailable();
   const { name, ...payload } = validation.event;
   try {
     const { error } = await adminClient(env).from('client_events').insert({ name, payload });
     if (error) throw error;
   } catch (error) {
-    console.error('Client event insert failed:', error);
+    console.error('Client event insert failed.');
     return unavailable();
   }
   return noContent();

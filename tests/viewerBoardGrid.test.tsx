@@ -205,6 +205,7 @@ describe('ViewerBoardGrid Slice 7', () => {
     expect(detail).toHaveTextContent('Ann Lee · WAS 4 across · DAL 7 down · Current score match');
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
     expect(detail).toHaveTextContent('OPEN · WAS 1 across · DAL 7 down');
+    expect(document.activeElement?.querySelector('[data-g1-buyer]')).toHaveTextContent('OPEN');
   });
 
   it('emphasizes a newly matching square without moving the grid', () => {

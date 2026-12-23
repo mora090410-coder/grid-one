@@ -16,10 +16,11 @@ export interface SalesBoardViewerProps {
   organizerHref?: string;
   guestOccupancy?: { holds: GuestHold[]; claimedCells: number[] } | null;
   guestConnection?: GuestConnection;
+  selectedPlayer?: string;
 }
 
 /** A public selling record. Cell numbers identify positions; they are not game digits. */
-export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, refreshing = false, error, organizerHref, guestOccupancy, guestConnection }: SalesBoardViewerProps) {
+export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, refreshing = false, error, organizerHref, guestOccupancy, guestConnection, selectedPlayer = '' }: SalesBoardViewerProps) {
   const [joining, setJoining] = useState(false);
   const [availableOnly, setAvailableOnly] = useState(false);
   const [query, setQuery] = useState('');
@@ -40,7 +41,11 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
   const details = cells.filter(matches);
   const kickoff = formatKickoff(game);
   const hasPrice = hasPositiveSquarePrice(board.participation?.squarePrice);
-  const named = cells.filter(cell => !cell.blank).length;
+  const named = cells.filter(cell => cell.buyerRecorded).length;
+  const allocatedOpen = cells.filter(cell => cell.family && !cell.buyerRecorded).length;
+  const unassigned = cells.filter(cell => !cell.family && !cell.buyerRecorded).length;
+  const mySquares = cells.filter(cell => cell.buyerRecorded && selectedPlayer && board.squares[cell.index]?.includes(selectedPlayer));
+  const mine = new Set(mySquares.map(cell => cell.index));
   const selected = cells[focused];
   const timestamp = updatedAt ? new Date(updatedAt) : null;
   const updatedLabel = timestamp && !Number.isNaN(timestamp.getTime()) ? `Last updated ${timestamp.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Update time unavailable';
@@ -75,7 +80,7 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
           {board.participation?.purpose && <p className="max-w-2xl whitespace-pre-wrap break-words font-ui text-lg text-fg">{board.participation.purpose}</p>}
           {board.participation?.squarePrice && <p className="font-ui text-lg text-fg">{board.participation.squarePrice} per square</p>}
           <div className="flex flex-col gap-1">
-            <p className="font-ui text-lg text-fg">Numbers will be drawn before the game.</p>
+            <p className="font-ui text-lg text-fg">Numbers lock when the organizer publishes.</p>
           </div>
         <div>
             <CapsuleButton aria-expanded={joining} aria-controls="joining-instructions" onClick={() => setJoining(value => !value)}>How to join</CapsuleButton>
@@ -84,8 +89,12 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
           <p className="font-ui text-sm text-fg-2">A square is yours once they add your name.{hasPrice && ' You pay them directly, not through GridOne.'}</p>
         </header>
 
+        {mySquares.length > 0 && <Glass as="section" padding="lg" aria-label="Your squares" className="flex flex-col gap-2">
+          <h2 className="font-display text-[26px] text-fg">Your squares</h2>
+          <p className="font-ui text-base text-fg">{mySquares.map(cell => '#' + cell.number).join(', ')}</p>
+        </Glass>}
         <Glass padding="lg" className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2"><span className="whitespace-nowrap font-display text-[40px] leading-none text-fg">{named}<span className="text-fg-3"> / 100</span></span><span className="font-ui text-sm text-fg-2">Squares with names</span><span className="font-ui text-sm text-fg-2">{100 - named} blank squares</span></div>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2"><span className="whitespace-nowrap font-display text-[40px] leading-none text-fg">{named}<span className="text-fg-3"> / 100</span></span><span className="font-ui text-sm text-fg-2">Buyer names recorded</span>{allocatedOpen > 0 && <span className="font-ui text-sm text-fg-2">{allocatedOpen} assigned to sellers, no buyer recorded</span>}<span className="font-ui text-sm text-fg-2">{unassigned} blank squares</span></div>
           <div className="flex flex-wrap items-center gap-3">
             <p role="status" className="font-mono text-xs text-fg-2">{updatedLabel}</p>
             {guestConnection && <p role="status" className="font-mono text-xs text-fg-2">{guestConnection === 'live' ? 'Guest availability live' : guestConnection === 'offline' ? 'Guest availability offline' : 'Guest availability reconnecting…'}</p>}
@@ -118,7 +127,37 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
         </section>
 
         <div className="flex min-w-0 flex-col gap-6">
-        <section aria-label="Square details" className="order-1 flex flex-col gap-3 md:order-2">
+        <section aria-label="Board" className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-col gap-1"><h2 className="font-display text-[28px] text-fg">The board</h2><p id="sales-board-help" className="font-ui text-sm text-fg-2">1–100 identifies each square. Tap a square for full details. Use arrow keys to move through the board.</p></div>
+          <p className="font-ui text-sm text-fg-2 md:hidden">✓ Buyer name recorded · ◷ Guest selecting · No mark means no buyer</p>
+          <div className="w-full rounded-control border border-hairline">
+            <div role="grid" aria-label="Selling squares board, 100 squares" aria-describedby="sales-board-help" aria-rowcount={10} aria-colcount={10} className="w-full">
+              {Array.from({ length: 10 }, (_, row) => <div role="row" key={row} className="grid grid-cols-10">
+              {cells.slice(row * 10, row * 10 + 10).map(cell => <div
+                  key={cell.index}
+                  role="gridcell"
+                  aria-label={`Square ${cell.number}, ${cell.buyer}, ${cell.family || 'No family assigned'}${guestState(cell.index) ? `, ${guestState(cell.index)}` : ''}`}
+                  aria-selected={mine.has(cell.index)}
+                  tabIndex={focused === cell.index ? 0 : -1}
+                  ref={element => { refs.current[cell.index] = element; }}
+                  onFocus={() => setFocused(cell.index)}
+                  onClick={() => { setFocused(cell.index); refs.current[cell.index]?.focus(); }}
+                  onKeyDown={event => moveFocus(event, cell.index)}
+                  className={`relative flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center gap-1 border-b border-r border-cell-edge p-0.5 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-action md:aspect-auto md:min-h-28 md:items-stretch md:justify-start md:p-2 ${mine.has(cell.index) ? 'bg-panel-hover ring-2 ring-inset ring-action' : held.has(cell.index) ? 'bg-panel-hover ring-2 ring-inset ring-fg' : claimed.has(cell.index) ? 'bg-panel-hover' : matches(cell) && filtered ? 'bg-panel-hover ring-1 ring-inset ring-fg' : 'bg-panel'} ${!matches(cell) ? 'text-fg-3' : 'text-fg'}`}
+                >
+                  <span className="font-mono text-xs md:text-fg-3">{cell.number}</span>
+                  {cell.buyerRecorded && <span aria-hidden="true" className="absolute right-0.5 top-0 font-ui text-[9px] md:hidden">✓</span>}
+                  {held.has(cell.index) && <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 font-ui text-[9px] md:hidden">◷</span>}
+                  <span className="hidden truncate font-ui text-sm md:block">{cell.buyer}</span>
+                  <span className="hidden truncate font-ui text-[11px] text-fg-2 md:block">{cell.family || 'Unassigned'}</span>
+                  {guestState(cell.index) && <span className="hidden truncate font-ui text-[11px] text-fg-2 md:block">{guestState(cell.index) === 'temporarily held' ? 'Guest selecting' : 'Guest claimed'}</span>}
+                </div>)}
+              </div>)}
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Square details" className="flex flex-col gap-3">
           <p role="status" aria-label="Selected square" className="min-h-11 rounded-control bg-panel p-3 font-ui text-sm text-fg">Square {selected.number} · {selected.buyer} · {selected.family || 'No family assigned'}{held.has(selected.index) ? ' · Guest selecting · temporarily held' : ''}</p>
           <details open={filtered || undefined}>
             <summary className="flex min-h-11 cursor-pointer items-center rounded-control font-ui text-base text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action">Square details · {details.length} {details.length === 1 ? 'square' : 'squares'} <span aria-hidden="true" className="ml-2">↓</span></summary>
@@ -133,34 +172,6 @@ export default function SalesBoardViewer({ game, board, updatedAt, onRefresh, re
           </details>
         </section>
 
-        <section aria-label="Board" className="order-2 flex min-w-0 flex-col gap-3 md:order-1">
-          <div className="flex flex-col gap-1"><h2 className="font-display text-[28px] text-fg">The board</h2><p id="sales-board-help" className="font-ui text-sm text-fg-2">1–100 identifies each square. Tap a square for full details. Use arrow keys to move through the board.</p></div>
-          <p className="font-ui text-sm text-fg-2 md:hidden">✓ Has a name · ◷ Guest selecting · No mark means blank</p>
-          <div className="w-full rounded-control border border-hairline">
-            <div role="grid" aria-label="Selling squares board, 100 squares" aria-describedby="sales-board-help" aria-rowcount={10} aria-colcount={10} className="w-full">
-              {Array.from({ length: 10 }, (_, row) => <div role="row" key={row} className="grid grid-cols-10">
-              {cells.slice(row * 10, row * 10 + 10).map(cell => <div
-                  key={cell.index}
-                  role="gridcell"
-                  aria-label={`Square ${cell.number}, ${cell.buyer}, ${cell.family || 'No family assigned'}${guestState(cell.index) ? `, ${guestState(cell.index)}` : ''}`}
-                  tabIndex={focused === cell.index ? 0 : -1}
-                  ref={element => { refs.current[cell.index] = element; }}
-                  onFocus={() => setFocused(cell.index)}
-                  onClick={() => { setFocused(cell.index); refs.current[cell.index]?.focus(); }}
-                  onKeyDown={event => moveFocus(event, cell.index)}
-                  className={`relative flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center gap-1 border-b border-r border-cell-edge p-0.5 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-action md:aspect-auto md:min-h-28 md:items-stretch md:justify-start md:p-2 ${held.has(cell.index) ? 'bg-panel-hover ring-2 ring-inset ring-fg' : claimed.has(cell.index) ? 'bg-panel-hover' : matches(cell) && filtered ? 'bg-panel-hover ring-1 ring-inset ring-fg' : 'bg-panel'} ${!matches(cell) ? 'text-fg-3' : 'text-fg'}`}
-                >
-                  <span className="font-mono text-xs md:text-fg-3">{cell.number}</span>
-                  {!cell.blank && <span aria-hidden="true" className="absolute right-0.5 top-0 font-ui text-[9px] md:hidden">✓</span>}
-                  {held.has(cell.index) && <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 font-ui text-[9px] md:hidden">◷</span>}
-                  <span className="hidden truncate font-ui text-sm md:block">{cell.buyer}</span>
-                  <span className="hidden truncate font-ui text-[11px] text-fg-2 md:block">{cell.family || 'Unassigned'}</span>
-                  {guestState(cell.index) && <span className="hidden truncate font-ui text-[11px] text-fg-2 md:block">{guestState(cell.index) === 'temporarily held' ? 'Guest selecting' : 'Guest claimed'}</span>}
-                </div>)}
-              </div>)}
-            </div>
-          </div>
-        </section>
         </div>
       </main>
     </Base>

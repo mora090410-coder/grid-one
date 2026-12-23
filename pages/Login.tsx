@@ -11,9 +11,11 @@ import { AuthShell } from './AuthShell';
 export const safeReturnTo = (value: string | null): string | null => {
     if (!value) return null;
     if (value.startsWith('?')) return `/${value}`;
-    if (!value.startsWith('/') || value.startsWith('//')) return null;
+    if (!value.startsWith('/') || value.startsWith('//') || value.includes(String.fromCharCode(92)) || Array.from(value).some(character => character.charCodeAt(0) < 32)) return null;
     return value;
 };
+
+const SIGNUP_CONFIRMATION = 'If this address can register, check your email for a confirmation link. If you already have an account, sign in or reset your password.';
 
 const Login: React.FC = () => {
     const { session, loading: authLoading } = useAuth();
@@ -69,26 +71,20 @@ const Login: React.FC = () => {
                     email,
                     password,
                     options: {
+                        ...(createIntent ? { emailRedirectTo: new URL(safeReturnTo(searchParams.get('returnTo'))!, window.location.origin).href } : {}),
                         data: {
                             first_name: trimmedFirstName || null,
                             last_name: trimmedLastName || null,
                             full_name: fullName || email,
-                            campaign: 'gridone_paid_unlock'
+                            campaign: 'gridone_free_board'
                         }
                     }
                 });
 
                 if (error) throw error;
 
-                // SMART PIVOT: Check if user identity is empty (Indicates email exists but user tried to sign up)
-                if (data.user && data.user.identities && data.user.identities.length === 0) {
-                    setIsSignUp(false); // Pivot to Sign In
-                    setError('This email is already registered. Please sign in with your password to save your draft board.');
-                    setLoading(false);
-                    return; // Stop here, let them type password and click Sign In
-                }
-
-                setSuccessMessage('Check your email for the confirmation link!');
+                // Use the same confirmation message regardless of account existence.
+                setSuccessMessage(SIGNUP_CONFIRMATION);
                 setLoading(false);
                 return;
             } else {
@@ -102,11 +98,11 @@ const Login: React.FC = () => {
                 // Session update in context will trigger redirect
             }
         } catch (err: any) {
-            let msg = err.message;
+            let msg = typeof err?.message === 'string' ? err.message : 'Something went wrong. Please try again.';
             // Fallback for unexpected error formats
-            if (msg.includes('already registered') || msg.includes('User already exists')) {
-                setIsSignUp(false);
-                msg = 'Account already exists. Please sign in.';
+            if (isSignUp && (err?.code === 'user_already_exists' || err?.code === 'email_exists' || /already registered|user already exists/i.test(msg))) {
+                setSuccessMessage(SIGNUP_CONFIRMATION);
+                return;
             } else if (msg.includes('Invalid login credentials')) {
                 msg = 'No account found or incorrect password. Create one?';
             } else if (msg === 'Load failed' || msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('fetch')) {

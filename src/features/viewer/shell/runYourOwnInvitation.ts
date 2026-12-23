@@ -15,5 +15,5 @@ export function runYourOwnInvitation({ demoMode, ownsBoard, gameState }: RunYour
   if (demoMode) return 'This is a sample board. Ready to run yours?';
   if (ownsBoard) return null;
   if (gameState === 'post') return 'Bring your next game day together.';
-  return 'Running your own pool? Building a board is free.';
+  return 'Running your own board? Building a board is free.';
 }

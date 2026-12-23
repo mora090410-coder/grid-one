@@ -61,8 +61,8 @@ for (const width of [390, 1440]) {
       await route.fulfill({ json: { revision: row.revision, ...(body.action === 'invite' ? { url: `https://gridone.example/family#${'a'.repeat(64)}` } : {}) } });
     });
     await page.goto(`/boards/${boardId}`);
-    await openBoardTask(page, 'Board rules');
-    await page.getByText('Help people join', { exact: true }).click();
+    await openBoardTask(page, 'Payout rules');
+    await expect(page.getByText('Help people join', { exact: true })).toBeVisible();
     await page.getByLabel('What this board supports', { exact: true }).fill('Help Lincoln Baseball get to summer tournaments.');
     await page.getByLabel('Amount per square (optional)', { exact: true }).fill('$20');
     await page.getByLabel('How to join', { exact: true }).fill('Contact the family who shared this board with your square numbers.');

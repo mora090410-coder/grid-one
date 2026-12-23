@@ -3,11 +3,11 @@ import { createPortal } from 'react-dom';
 import './boardActions.css';
 import { useLiquidMotion } from '../liquid/useLiquidMotion';
 import { useReducedMotion } from './motion';
+import { lockModalScroll } from './modalEnvironment';
 
 // Task handoffs may briefly overlap. One closing sheet must not unlock the page
 // or steal focus from the next native modal.
-let modalLocks = 0;
-let savedOverflow = '';
+
 
 /** Native top-layer modality supplies background inertness and focus containment.
  * Children stay mounted while closed: navigating never discards a form draft. */
@@ -17,7 +17,7 @@ export function IslandDialog({ open, onClose, title, id, children, wide = false,
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const animation = useRef<Animation | null>(null);
-  const locked = useRef(false);
+  const unlock = useRef<(() => void) | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const reduced = useReducedMotion();
   const exitRequested = useRef(false);
@@ -25,9 +25,7 @@ export function IslandDialog({ open, onClose, title, id, children, wide = false,
   useLiquidMotion(dialog, open);
   const heading = useId();
   const release = () => {
-    if (!locked.current) return;
-    locked.current = false;
-    if (--modalLocks === 0) document.body.style.overflow = savedOverflow;
+    unlock.current?.(); unlock.current = null;
   };
   useEffect(() => {
     const node = dialog.current;
@@ -48,10 +46,7 @@ export function IslandDialog({ open, onClose, title, id, children, wide = false,
       exitRequested.current = false;
       const wasOpen = node.open;
       if (!wasOpen) opener.current = document.activeElement as HTMLElement;
-      if (!locked.current) {
-        if (modalLocks++ === 0) savedOverflow = document.body.style.overflow;
-        locked.current = true; document.body.style.overflow = 'hidden';
-      }
+      if (!unlock.current) unlock.current = lockModalScroll();
       // Anchor the desktop entrance to the labelled pill, without moving a task
       // outside the viewport on long pages or at enlarged text sizes.
       const island = opener.current?.closest('.g1-board-island')?.getBoundingClientRect();

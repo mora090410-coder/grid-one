@@ -25,7 +25,7 @@ describe('SalesBoardViewer', () => {
     render(<SalesBoardViewer game={{ ...INITIAL_GAME, title: 'Team fundraiser' }} board={fixture()} />);
     expect(screen.getByRole('heading', { name: 'Team fundraiser' })).toBeInTheDocument();
     expect(screen.getByText('Selling squares')).toBeInTheDocument();
-    expect(screen.getByText('Numbers will be drawn before the game.')).toBeInTheDocument();
+    expect(screen.getByText('Numbers lock when the organizer publishes.')).toBeInTheDocument();
     expect(screen.getAllByRole('gridcell')).toHaveLength(100);
     expect(screen.getByRole('gridcell', { name: 'Square 1, Alice Long Buyer Name, Mora family' })).toBeInTheDocument();
     expect(screen.getByRole('gridcell', { name: 'Square 2, Blank, Mora family' })).toBeInTheDocument();
@@ -33,7 +33,7 @@ describe('SalesBoardViewer', () => {
     expect(screen.queryByRole('link', { name: 'Manage board' })).not.toBeInTheDocument();
     expect(screen.queryByText('Find my squares')).not.toBeInTheDocument();
     expect(screen.queryByText(/winner email/i)).not.toBeInTheDocument();
-    expect(screen.getByText('✓ Has a name · ◷ Guest selecting · No mark means blank')).toBeInTheDocument();
+    expect(screen.getByText('✓ Buyer name recorded · ◷ Guest selecting · No mark means no buyer')).toBeInTheDocument();
   });
 
   it('filters family details without removing any board squares and highlights unsold independently', () => {
@@ -78,7 +78,7 @@ describe('SalesBoardViewer', () => {
   it('does not infer purchase or availability from names and keeps solo boards simple', () => {
     render(<SalesBoardViewer game={INITIAL_GAME} board={{ ...fixture(), allocationLabels: undefined }} />);
     expect(screen.queryByLabelText('Family')).not.toBeInTheDocument();
-    expect(screen.getByText('Squares with names')).toBeInTheDocument();
+    expect(screen.getByText('Buyer names recorded')).toBeInTheDocument();
     expect(screen.getByText('99 blank squares')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'How to join' }));
     expect(screen.getByText(/Text the person who sent you this link/)).toBeInTheDocument();
@@ -148,4 +148,17 @@ describe('production selling board regressions', () => {
     expect(screen.getByText('$5 per square')).toBeVisible();
     expect(screen.getByText(/you pay them directly, not through GridOne/i)).toBeVisible();
   });
+});
+
+it('recalls the buyer by exact recorded name, highlights their square, and does not count seller placeholders', () => {
+  const board = fixture();
+  board.squares[1] = ['Mora family'];
+  render(<SalesBoardViewer game={INITIAL_GAME} board={board} selectedPlayer="Alice Long Buyer Name" />);
+  expect(screen.getByRole('region',{name:'Your squares'})).toHaveTextContent('#1');
+  expect(screen.getByRole('gridcell',{name:/Square 1, Alice/})).toHaveAttribute('aria-selected','true');
+  expect(screen.getByRole('gridcell',{name:/Square 2, Mora/})).toHaveAttribute('aria-selected','false');
+  expect(screen.getByText('Buyer names recorded').previousElementSibling).toHaveTextContent('1 / 100');
+  const grid = screen.getByRole('region',{name:'Board'});
+  const detail = screen.getByRole('region',{name:'Square details'});
+  expect(grid.compareDocumentPosition(detail)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

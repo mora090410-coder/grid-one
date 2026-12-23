@@ -72,8 +72,8 @@
 .cine-chapter > .cine-fine { font-size: .75rem; }
 .cine-inspector { border-top: 1px solid var(--g-hairline); margin-top: 14px; padding-top: 12px; }
 .cine-pick strong, .cine-pick span { display: block; font-size: .8125rem; line-height: 1.5; }.cine-pick span { margin-top: 4px; color: var(--g-text-2); }
-.cine-inspect-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
-.cine-inspect-actions button { min-height: 44px; padding: 8px 4px; font-size: .8125rem; text-decoration: underline; text-underline-offset: 4px; }
+.cine-inspect-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.cine-inspect-actions button { min-width: 0; max-width: 100%; min-height: 44px; overflow-wrap: anywhere; padding: 8px 4px; font-size: .8125rem; text-decoration: underline; text-underline-offset: 4px; }
 .cine-inspect-actions button:disabled { color: var(--g-text-2); text-decoration: none; }
 @media (max-width: 800px) {
  .g1-homepage .cine { padding-block: 20px 36px; }

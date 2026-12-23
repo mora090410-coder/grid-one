@@ -75,10 +75,10 @@ describe('Compact cinematic homepage', () => {
     expect(film).toHaveTextContent(/sample|simulated/i);
   });
 
-  it('keeps the canonical three plans and an action beside pricing', () => {
+  it('keeps the single free offer and an action beside it', () => {
     renderPage();
     const pricing = screen.getByRole('region', { name: 'GridOne is completely free.' });
-    const plans = within(pricing).getByRole('region', { name: 'Plans' });
+    const plans = within(pricing).getByRole('region', { name: 'Free access' });
     for (const tier of PRICING) {
       expect(within(plans).getByRole('heading', { name: tier.name })).toBeInTheDocument();
       expect(within(plans).getByText(tier.price, { exact: true })).toBeInTheDocument();
@@ -89,9 +89,9 @@ describe('Compact cinematic homepage', () => {
     expect(within(pricing).getByRole('link', { name: 'Create your free board' })).toHaveAttribute('href', '/create');
   });
 
-  it('uses three closed FAQs and preserves the payment boundary and allowance explanation', () => {
+  it('uses three closed FAQs and preserves the payment boundary and free-access explanation', () => {
     renderPage();
-    const questions = ['Do viewers need an account?', 'Does GridOne collect square money?', 'When do I pay?'];
+    const questions = ['Do viewers need an account?', 'Does GridOne collect square money?', 'Is GridOne really free?'];
     const faq = screen.getByRole('region', { name: 'A few things to know' });
     expect(faq.querySelectorAll('details')).toHaveLength(3);
     for (const question of questions) expect(within(faq).getByText(question).closest('details')?.open).toBe(false);
@@ -114,7 +114,7 @@ describe('Compact cinematic homepage', () => {
     fireEvent.click(summary);
     expect(first.open).toBe(false);
     expect(screen.getByText('Does GridOne collect square money?')).toBeInTheDocument();
-    expect(screen.getByText('When do I pay?')).toBeInTheDocument();
+    expect(screen.getByText('Is GridOne really free?')).toBeInTheDocument();
   });
 
   it('keeps concise guide and legal exits with the full no-money boundary', () => {

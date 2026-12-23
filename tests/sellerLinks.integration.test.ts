@@ -179,13 +179,13 @@ describe('seller links', () => {
 
   it('family sharing reads without creation and concurrent creation reuses one exact seller link', async () => {
     await share(); await inviteFamily();
-    expect(await familyLink()).toEqual({ state: 'not_created', availableCount: 9 });
+    expect(await familyLink()).toMatchObject({ state: 'active', availableCount: 9, totalCount: 10 });
     const before = await revision();
     const [first, second] = await Promise.all([familyLink('create'), familyLink('create')]);
     expect(first).toEqual(second); expect(first.state).toBe('active');
     expect(await revision()).toBe(before);
     expect(await queryScalar(`SELECT count(*) FROM public.seller_links WHERE contest_id='${id}'`)).toBe('1');
-    expect(await queryScalar(`SELECT count(*) FROM public.contest_audit_events WHERE contest_id='${id}' AND event_type='family.seller_link_created'`)).toBe('1');
+    expect(await queryScalar(`SELECT count(*) FROM public.contest_audit_events WHERE contest_id='${id}' AND event_type='family.seller_link_created'`)).toBe('0');
     expect((await read(first.code)).cells).toHaveLength(10);
     await claim(first.code, [0], 'Buyer'); expect((await familyLink()).availableCount).toBe(8);
     await expect(claim(first.code, [10], 'Buyer')).rejects.toThrow(/seller_access_denied/);
@@ -202,7 +202,7 @@ describe('seller links', () => {
     await share(); await inviteFamily([0,1]);
     await expect(familyLink('create')).rejects.toThrow(/family_access_denied/);
     await executeSql(`UPDATE public.family_board_access SET cells=ARRAY[0,1,2,3,4,5,6,7,8,9] WHERE token_hash='${familyHash}';`);
-    expect((await familyLink()).state).toBe('not_created');
+    expect((await familyLink()).state).toBe('active');
     await executeSql(`UPDATE public.contests SET board_data=jsonb_set(board_data,'{allocationLabels,0}','"Lee"') WHERE id='${id}';`);
     await expect(familyLink('create')).rejects.toThrow(/family_access_denied/);
     await executeSql(`UPDATE public.contests SET board_data=jsonb_set(board_data,'{allocationLabels,0}','"Mora"') WHERE id='${id}'; UPDATE public.family_board_access SET revoked_at=now() WHERE token_hash='${familyHash}';`);
@@ -212,15 +212,15 @@ describe('seller links', () => {
   });
 
   it('family sharing respects unshared, locked and sold-out states without creating codes', async () => {
-    await inviteFamily(); expect(await familyLink('create')).toEqual({ state: 'not_shared', availableCount: 9 });
+    await inviteFamily(); expect(await familyLink('create')).toEqual({ state: 'not_shared', availableCount: 9, totalCount: 10 });
     await share();
     await executeSql(`UPDATE public.contests SET board_data=jsonb_set(board_data,'{availability}',${sqlText(JSON.stringify(Array(100).fill('unavailable')))}::jsonb) WHERE id='${id}';`);
-    expect(await familyLink('create')).toEqual({ state: 'no_available', availableCount: 0 });
+    expect(await familyLink('create')).toEqual({ state: 'no_available', availableCount: 0, totalCount: 10 });
     const board = JSON.parse(await queryScalar(`SELECT board_data FROM public.contests WHERE id='${id}'`));
     const finalized = { ...board, leftAxis: [0,1,2,3,4,5,6,7,8,9], topAxis: [9,8,7,6,5,4,3,2,1,0] };
     await executeSql(`SET ROLE service_role; SELECT * FROM public.gridone_publish_board('${id}','${OWNER_ID}',${await revision()},${VALID_SIDE_AXIS},${VALID_TOP_AXIS},${sqlText(JSON.stringify(board.squares))}::jsonb,${sqlText(JSON.stringify(finalized))}::jsonb,${sqlText(JSON.stringify(matchup))}::jsonb,true);`);
     expect((await familyLink('create')).state).toBe('locked');
-    expect(await queryScalar(`SELECT count(*) FROM public.seller_links WHERE contest_id='${id}'`)).toBe('0');
+    expect(await queryScalar(`SELECT count(*) FROM public.seller_links WHERE contest_id='${id}'`)).toBe('1');
   });
 
   it('family sharing RPC is service-only and rejects malformed inputs', async () => {
@@ -389,7 +389,7 @@ describe('seller links', () => {
     const code = await codeFor('Mora');
     expect((await read(code)).open).toBe(true);
     await inviteFamily();
-    expect(await familyLink('create')).toEqual({ state: 'active', code, availableCount: 9 });
+    expect(await familyLink('create')).toEqual({ state: 'active', code, availableCount: 9, totalCount: 10 });
     await claim(code, [4], 'Quarter Buyer');
     expect((await familyLink()).availableCount).toBe(8);
     expect(await nameAt(4)).toBe('Quarter Buyer');

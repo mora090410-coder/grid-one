@@ -1,18 +1,19 @@
-import { adminClient, currentSeason, isUuid, maskedError, requireUser, type PagesFunction } from '../../_lib/http';
+import { adminClient, currentSeason, isUuid, jsonResponse, maskedError, requireUser, type PagesFunction } from '../../_lib/http';
 
 const STATUS_FAILED = 'Billing status is temporarily unavailable. Please try again.';
 
 export const onRequestGet: PagesFunction = async ({ request, env }) => {
-  if (!env.SUPABASE_SERVICE_ROLE_KEY) return Response.json({ error: 'Billing status is not configured.' }, { status: 503 });
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) return jsonResponse({ error: 'Billing status is not configured.' }, 503);
   const user = await requireUser(request, env, { missing: 'Sign in to check billing status.', expired: 'Your session has expired.' });
   if (user instanceof Response) return user;
   const orderId = new URL(request.url).searchParams.get('order');
 
+  if (!orderId) return jsonResponse({ error: 'GridOne is free. Checkout is retired.', code: 'CHECKOUT_RETIRED' }, 410);
   const admin = adminClient(env);
   let order: any = null;
   if (orderId) {
     // A malformed id can name no order; answer before Postgres sees the cast.
-    if (!isUuid(orderId)) return Response.json({ error: 'Checkout order not found.' }, { status: 404 });
+    if (!isUuid(orderId)) return jsonResponse({ error: 'Checkout order not found.' }, 404);
     const { data, error } = await admin
       .from('checkout_orders')
       .select('id, contest_id, season_year, status, paid_at, refundable_at, terminal_reason, amount_refunded_cents, price_cents, credit_cents, organization_display_name')
@@ -20,7 +21,7 @@ export const onRequestGet: PagesFunction = async ({ request, env }) => {
       .eq('owner_id', user.id)
       .maybeSingle();
     if (error) return maskedError('Checkout order lookup failed', error, STATUS_FAILED);
-    if (!data) return Response.json({ error: 'Checkout order not found.' }, { status: 404 });
+    if (!data) return jsonResponse({ error: 'Checkout order not found.' }, 404);
     order = data;
   }
   const seasonYear = Number(order?.season_year || currentSeason(env));
@@ -42,7 +43,7 @@ export const onRequestGet: PagesFunction = async ({ request, env }) => {
   }
   const tier = entitlement?.tier || 'free';
   const allowance = Number(entitlement?.boards_allowance || 1);
-  return Response.json({
+  return jsonResponse({
     tier,
     allowance,
     used,

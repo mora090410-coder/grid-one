@@ -264,6 +264,7 @@ describe('ViewerShell', () => {
     fireEvent.click(screen.getByRole('button', { name: /View on board top 5 side 8/ }));
     expect(target).toHaveFocus();
     expect(target.scrollIntoView).toHaveBeenCalled();
+    expect(screen.getByTestId('board-square-detail')).toHaveTextContent('Carrie Moss');
     expect(onScenarioFocus).toHaveBeenCalledWith({ top: 5, left: 8 });
   });
 

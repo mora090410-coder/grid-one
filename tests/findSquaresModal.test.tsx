@@ -68,7 +68,8 @@ describe('FindSquaresModal', () => {
     );
 
     fireEvent.change(screen.getByLabelText('Name used on board'), { target: { value: 'jose' } });
-    expect(screen.getByRole('button', { name: 'Find' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(within(screen.getByTestId('name-suggestions')).getAllByRole('button')[0]).toHaveFocus();
     expect(within(screen.getByTestId('name-suggestions')).getAllByRole('button')).toHaveLength(2);
     expect(onSelectPlayer).not.toHaveBeenCalled();
   });
@@ -100,4 +101,12 @@ describe('FindSquaresModal', () => {
     expect(screen.getByText('No names have been assigned on this board yet.')).toBeInTheDocument();
     expect(screen.queryByText('OPEN')).not.toBeInTheDocument();
   });
+});
+
+it('submits one unique partial suggestion without guessing among several', () => {
+  const onSelectPlayer = vi.fn();
+  render(<FindSquaresModal board={boardWithNames('Mike S.','Ann')} selectedPlayer="" onSelectPlayer={onSelectPlayer} onClose={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Name used on board'),{target:{value:'mik'}});
+  fireEvent.click(screen.getByRole('button',{name:'Find'}));
+  expect(onSelectPlayer).toHaveBeenCalledWith('Mike S.');
 });

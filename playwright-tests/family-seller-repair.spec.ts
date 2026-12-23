@@ -73,15 +73,15 @@ for (const width of [390, 1440]) {
       const buyer=await buyerContext.newPage(); await install(buyer);
       await buyer.goto(`/s/${code}`);
       await expect(buyer.getByRole('button',{name:'Square 13, open',exact:true})).toBeEnabled();
-      await expect(buyer.getByRole('button',{name:'Square 14, taken',exact:true,includeHidden:true})).toBeDisabled();
-      await expect(buyer.getByRole('button',{name:'Square 15, taken',exact:true,includeHidden:true})).toBeDisabled();
+      await expect(buyer.getByRole('button',{name:'Square 14, unavailable',exact:true,includeHidden:true})).toBeDisabled();
+      await expect(buyer.getByRole('button',{name:'Square 15, unavailable',exact:true,includeHidden:true})).toBeDisabled();
       await expect(buyer.getByRole('button',{name:/Square 22,/})).toHaveCount(0);
       await buyer.getByRole('button',{name:'Square 13, open',exact:true}).click();
       await buyer.getByLabel('Your name, as it shows on the board').fill('New Buyer');
       await buyer.getByRole('button',{name:'Claim my square',exact:true}).click();
       await expect(buyer.getByRole('heading',{name:'You’re on the board'})).toBeVisible();
       await buyer.reload();
-      await expect(buyer.getByRole('button',{name:'Square 13, taken',exact:true,includeHidden:true})).toBeDisabled();
+      await expect(buyer.getByRole('button',{name:'Square 13, unavailable',exact:true,includeHidden:true})).toBeDisabled();
       await page.reload();
       await expect(page.getByLabel('Name on square 13',{exact:true})).toHaveValue('New Buyer');
       await expect(page.getByRole('combobox',{name:'Availability for square 13',exact:true})).toHaveValue('unavailable');

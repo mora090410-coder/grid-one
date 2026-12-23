@@ -30,7 +30,7 @@ describe('public conversion path', () => {
       'Viewers open the link without creating an account',
       'Do viewers need an account?',
       'Does GridOne collect square money?',
-      'When do I pay?',
+      'Is GridOne really free?',
       'Public viewer link: viewing only.',
       'that seller’s unsold squares by name until the numbers lock',
       'Private family editing links are separate; payment notes stay private.',
@@ -84,8 +84,8 @@ describe('public conversion path', () => {
     }
   });
 
-  it('always offers a next step after checkout and on missing pages', () => {
-    expect(source('pages/Paid.tsx')).toContain("state === 'ready' && !contestId");
+  it('redirects retired payment returns and offers recovery on missing pages', () => {
+    expect(source('App.tsx')).toContain('<Route path="/paid" element={<Navigate to="/dashboard" replace />} />');
     const notFound = source('pages/NotFound.tsx');
     expect(notFound).toContain('Create a new board');
     expect(notFound).toContain('See the demo board');

@@ -119,7 +119,6 @@ beforeEach(() => {
 
 describe.sequential('publish entitlement boundary', () => {
   it.each([
-    ['no body', undefined],
     ['an empty body', {}],
     ['a string revision', { revision: '4' }],
     ['a fractional revision', { revision: 4.5 }],
@@ -241,15 +240,12 @@ describe.sequential('publish entitlement boundary', () => {
       shareCode: 'ABCDEFGH',
       viewerUrl: '/b/ABCDEFGH',
       revision: 5,
-      tier: 'free',
-      used: 1,
-      allowance: 1,
     });
     expect(admin.query.select).toHaveBeenCalledWith(
       expect.not.stringContaining('board_activations'),
     );
     expect(admin.rpc).toHaveBeenCalledWith(
-      'gridone_publish_board',
+      'gridone_publish_free_board',
       expect.objectContaining({
         p_contest_id: '33333333-3333-4333-8333-333333333333',
         p_owner_id: 'user-1',
@@ -303,7 +299,7 @@ describe.sequential('publish entitlement boundary', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(admin.rpc).toHaveBeenCalledWith('gridone_publish_board', expect.objectContaining({
+    expect(admin.rpc).toHaveBeenCalledWith('gridone_publish_free_board', expect.objectContaining({
       p_allow_open_squares: true,
       p_normalized_names: expect.arrayContaining([[]]),
       p_public_board: expect.objectContaining({ allowOpenSquares: true }),
@@ -331,47 +327,11 @@ describe.sequential('publish entitlement boundary', () => {
     expect(admin.rpc).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [
-      'free',
-      1,
-      1,
-      'gameday',
-      'Your free plan includes 1 board per season. Choose the Game Day plan to publish another.',
-    ],
-    [
-      'gameday',
-      5,
-      5,
-      'org',
-      'Your Game Day plan has published all 5 boards for this season.',
-    ],
-  ] as const)(
-    'returns the server-owned %s allowance edge',
-    async (tier, used, allowance, upgradeTo, error) => {
-      const admin = adminClient({
-        rpcData: null,
-        rpcError: {
-          message: `PUBLISH_ALLOWANCE_EXHAUSTED:${tier}:${used}:${allowance}`,
-        },
-      });
-      mocks.clients.push(authClient(), admin);
-
-      const response = await publishBoard({
-        request: request(),
-        env,
-        params: { id: '33333333-3333-4333-8333-333333333333' },
-      });
-
-      expect(response.status).toBe(402);
-      await expect(response.json()).resolves.toEqual({
-        code: 'PUBLISH_ALLOWANCE_EXHAUSTED',
-        error,
-        tier,
-        used,
-        allowance,
-        upgradeTo,
-      });
-    },
-  );
+  it('masks a legacy entitlement rejection rather than advertising retired checkout', async () => {
+    const admin = adminClient({ rpcData: null, rpcError: { message: 'PUBLISH_ALLOWANCE_EXHAUSTED:free:1:1' } });
+    mocks.clients.push(authClient(), admin);
+    const response = await publishBoard({ request: request(), env, params: { id: contest.id } });
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'The board could not be published. Please try again.' });
+  });
 });

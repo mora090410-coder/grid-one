@@ -126,9 +126,16 @@ for (const width of [390, 1440]) {
     const tenth = await viewer.getByRole('gridcell').nth(9).boundingBox();
     expect(tenth!.x + tenth!.width).toBeLessThanOrEqual(width);
     if (width < 768) {
-      const fullDetails = await viewer.getByRole('region', { name: 'Square details', exact: true }).boundingBox();
-      const boardRegion = await viewer.getByRole('region', { name: 'Board', exact: true }).boundingBox();
-      expect(fullDetails!.y).toBeLessThan(boardRegion!.y);
+      const detailRegion = viewer.getByRole('region', { name: 'Square details', exact: true });
+      const boardRegion = viewer.getByRole('region', { name: 'Board', exact: true });
+      // The approved mobile flow puts the entire grid first and the selected
+      // square immediately below it, rather than burying the board behind a list.
+      const boardBounds = (await boardRegion.boundingBox())!;
+      const detailBounds = (await detailRegion.boundingBox())!;
+      expect(detailBounds.y).toBeGreaterThanOrEqual(boardBounds.y + boardBounds.height);
+      expect(detailBounds.y - (boardBounds.y + boardBounds.height)).toBeLessThanOrEqual(32);
+      await viewer.getByRole('gridcell', { name: 'Square 12, Mora family, Mora family', exact: true }).click();
+      await expect(detailRegion.getByRole('status', { name: 'Selected square' })).toContainText('Square 12 · Mora family');
     }
     const accessibility = await new AxeBuilder({ page: viewer }).analyze();
     expect(accessibility.violations.filter(issue => issue.impact === 'serious' || issue.impact === 'critical')).toEqual([]);

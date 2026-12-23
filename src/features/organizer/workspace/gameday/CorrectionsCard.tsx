@@ -8,6 +8,8 @@ export interface CorrectionsCardProps {
   winnerHistory: WinnerResolution[];
   draft: MilestoneCorrectionDraft | null;
   pending?: boolean;
+  sideLabel?: string;
+  topLabel?: string;
   onDraftChange: (draft: MilestoneCorrectionDraft | null) => void;
   onPublishCorrection: (notify: boolean) => void;
 }
@@ -16,6 +18,8 @@ export default function CorrectionsCard({
   winnerHistory,
   draft,
   pending = false,
+  sideLabel = "Side",
+  topLabel = "Top",
   onDraftChange,
   onPublishCorrection,
 }: CorrectionsCardProps) {
@@ -43,7 +47,7 @@ export default function CorrectionsCard({
           </select>
         </label>
         <label className="flex flex-col gap-1 font-ui text-[14px] text-fg-2">
-          <span>Side score</span>
+          <span>{sideLabel} score</span>
           <input
             type="number"
             min={0}
@@ -54,7 +58,7 @@ export default function CorrectionsCard({
           />
         </label>
         <label className="flex flex-col gap-1 font-ui text-[14px] text-fg-2">
-          <span>Top score</span>
+          <span>{topLabel} score</span>
           <input
             type="number"
             min={0}

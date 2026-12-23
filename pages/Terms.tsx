@@ -59,7 +59,9 @@ const Terms: React.FC = () => {
           GridOne is free to use. Creating, sharing and publishing boards requires no purchase. Historical payments are handled separately.
         </p>
         <ul>
-          <li>Viewer access is read-only; organizer edit controls remain tied to the organizer account.</li>
+          <li>Viewer links are read-only; organizer edit controls remain tied to the organizer account.</li>
+          <li>A private family edit link grants limited access to assigned squares before publication. Keep it private. A public seller claim link allows claims on available squares in its scope before the numbers are locked.</li>
+          <li>A square claim is not confirmation of payment. All square-money arrangements occur outside GridOne.</li>
         </ul>
       </section>
 

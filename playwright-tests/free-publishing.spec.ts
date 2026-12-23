@@ -78,3 +78,16 @@ for (const width of [390, 1440]) {
     await info.attach('historical-checkout-redirect', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 }
+
+test('retired checkout sends a signed-out visitor to sign-in without commercial calls', async ({ page }) => {
+  const commercialRequests: string[] = [];
+  await page.route(/\/api\/(billing|stripe)\//, route => {
+    commercialRequests.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 410, json: { code: 'CHECKOUT_RETIRED' } });
+  });
+  await page.goto('/paid?order=44444444-4444-4444-8444-444444444444');
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  await expect(page.getByLabel('Email Address')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(/payment receipt|plan ready|checkout/i);
+  expect(commercialRequests).toEqual([]);
+});

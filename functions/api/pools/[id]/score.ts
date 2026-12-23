@@ -20,6 +20,7 @@ export {
 
 import {
   adminClient,
+  jsonResponse as json,
   requireUser,
   SHARE_CODE_PATTERN as sharePattern,
   UUID_PATTERN as uuidPattern,
@@ -31,11 +32,6 @@ import {
 // fresh; this only fires when the cron has stumbled for several minutes.
 const PUBLIC_REFRESH_GRACE_MS = 5 * 60_000;
 const PUBLIC_CACHE_CONTROL = 'public, s-maxage=30, stale-while-revalidate=60';
-
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-  status,
-  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-});
 
 const readMilestoneProjection = async (admin: any, contestId: string) => {
   const { data, error } = await admin
@@ -107,8 +103,9 @@ export const onRequestGet: PagesFunction = async (context) => {
   const edgeCache = isPublicRef && typeof (globalThis as any).caches?.default?.match === 'function'
     ? (globalThis as any).caches.default
     : null;
+  const edgeCacheKey = new URL(`/api/pools/${ref}/score`, request.url).href;
   if (edgeCache) {
-    const cached = await edgeCache.match(request.url).catch(() => null);
+    const cached = await edgeCache.match(edgeCacheKey).catch(() => null);
     if (cached) return cached;
   }
 
@@ -122,13 +119,16 @@ export const onRequestGet: PagesFunction = async (context) => {
       'Content-Type': 'application/json',
       'Cache-Control': PUBLIC_CACHE_CONTROL,
       ETag: etag,
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex, nofollow',
     };
     if (request.headers.get('If-None-Match') === etag) {
       return new Response(null, { status: 304, headers });
     }
     const response = new Response(JSON.stringify(withPoll), { status: 200, headers });
     if (edgeCache && typeof context.waitUntil === 'function') {
-      context.waitUntil(edgeCache.put(request.url, response.clone()).catch(() => undefined));
+      context.waitUntil(edgeCache.put(edgeCacheKey, response.clone()).catch(() => undefined));
     }
     return response;
   };
@@ -306,10 +306,8 @@ export const onRequestGet: PagesFunction = async (context) => {
       refreshAttempted: true,
     });
   } catch (error: any) {
-    console.error('Score refresh failed:', error);
-    const warning = isPublicRef
-      ? 'Live score refresh is temporarily unavailable. Showing the last known score.'
-      : error.message;
+    console.error('Score refresh failed.');
+    const warning = 'Live score refresh is temporarily unavailable. Showing the last known score.';
     if (current) return json({
       score: toClientScore(current, 'stale'),
       ...await readMilestoneProjection(admin, contest.id),
@@ -318,9 +316,7 @@ export const onRequestGet: PagesFunction = async (context) => {
       nextPollSeconds,
     });
     return json({
-      error: isPublicRef
-        ? 'Automatic score is unavailable.'
-        : (error?.message || 'Automatic score is unavailable.'),
+      error: 'Automatic score is unavailable.',
     }, 503);
   } finally {
     await admin.rpc('gridone_release_score_refresh_lease', {

@@ -6,6 +6,7 @@ export const CREATE_DRAFT_KEY = 'gridone_create_preview_v1';
 const MAX_AGE = 24 * 60 * 60 * 1000;
 export type CreateDraft = { game: GameState; board: BoardData };
 type StorageReader = Pick<Storage, 'getItem'>;
+export const CREATE_HANDOFF_KEY = 'gridone_create_auth_handoff_v1';
 type StorageWriter = Pick<Storage, 'setItem'>;
 export function readCreateDraft(storage: StorageReader, now = Date.now()): { draft?: CreateDraft; issue?: 'invalid' | 'expired' | 'unavailable' } {
   let raw: string | null;
@@ -49,4 +50,33 @@ export function writeCreateDraft(storage: StorageWriter, draft: CreateDraft, now
 }
 export function clearCreateDraft(): void {
   try { sessionStorage.removeItem(CREATE_DRAFT_KEY); } catch { /* A successful server save remains authoritative. */ }
+}
+
+/** Explicit auth handoff only: keep a single TTL-bounded preview tied to the
+ * random return marker. An unrelated account or tab cannot auto-adopt it. */
+export function writeCreateHandoff(storage: StorageWriter, draft: CreateDraft, marker: string, now = Date.now()): boolean {
+  const payload = JSON.stringify({ version: 1, savedAt: now, ...draft });
+  const validated = readCreateDraft({ getItem: () => payload }, now);
+  if (!validated.draft) return false;
+  try { storage.setItem(CREATE_HANDOFF_KEY, JSON.stringify({ marker, payload: { version: 1, savedAt: now, ...validated.draft } })); return true; }
+  catch { return false; }
+}
+
+export function readCreateHandoff(storage: Pick<Storage,'getItem'|'removeItem'>, marker: string | null, now = Date.now()): ReturnType<typeof readCreateDraft> {
+  try {
+    const raw = storage.getItem(CREATE_HANDOFF_KEY);
+    if (!raw) return {};
+    const { marker: savedMarker, payload } = JSON.parse(raw);
+    const result = readCreateDraft({ getItem: () => JSON.stringify(payload) }, now);
+    if (!result.draft) { storage.removeItem(CREATE_HANDOFF_KEY); return {}; }
+    return marker && marker === savedMarker ? result : {};
+  } catch { return { issue:'unavailable' }; }
+}
+
+export function clearCreateHandoff(storage: Pick<Storage,'getItem'|'removeItem'>, marker: string | null): void {
+  if (!marker) return;
+  try {
+    const raw = storage.getItem(CREATE_HANDOFF_KEY);
+    if (raw && JSON.parse(raw).marker === marker) storage.removeItem(CREATE_HANDOFF_KEY);
+  } catch { /* Server save remains authoritative. */ }
 }

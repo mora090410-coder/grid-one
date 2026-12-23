@@ -58,6 +58,14 @@ describe('YourSquaresSummary', () => {
 });
 
 describe('ScenarioDisclosure', () => {
+  it('uses explicit navigation on click rather than hover alone', () => {
+    const view = vi.fn();
+    render(<ScenarioDisclosure board={board} game={game} live={live} selectedPlayer="" servicesEnabled onScenarioFocus={vi.fn()} onViewSquare={view} />);
+    fireEvent.click(screen.getByText('All possible next scores'));
+    fireEvent.click(screen.getByRole('region',{name:'What score changes the next result?'}).querySelector('button')!);
+    expect(view).toHaveBeenCalledWith(expect.objectContaining({top:expect.any(Number), left:expect.any(Number)}));
+  });
+
   it('keeps matching scenarios first and the rest behind a closed disclosure', () => {
     render(<ScenarioDisclosure board={board} game={game} live={live} selectedPlayer="Carrie Moss" servicesEnabled onScenarioFocus={vi.fn()} />);
     expect(screen.getByRole('region', { name: 'What score changes the next result?' })).toBeInTheDocument();

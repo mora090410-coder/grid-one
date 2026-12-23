@@ -358,7 +358,10 @@ afterAll(async () => {
 }, 40_000);
 
 describe.sequential('score-test mode boundary (full disposable migration chain)', () => {
-  it('rejects direct authenticated attempts to create a flagged board', async () => {
+  it('denies authenticated contest insertion before the score-test trigger', async () => {
+    expect(await queryScalar(`
+      SELECT has_any_column_privilege('authenticated', 'public.contests', 'INSERT')::text;
+    `)).toBe('false');
     await expect(executeSql(`
       BEGIN;
       SET LOCAL ROLE authenticated;
@@ -375,7 +378,36 @@ describe.sequential('score-test mode boundary (full disposable migration chain)'
         true
       );
       COMMIT;
+    `)).rejects.toThrow(/permission denied for table contests/i);
+  });
+
+  it('retains the score-test trigger if column grants were accidentally restored', async () => {
+    await expect(executeSql(`
+      BEGIN;
+      -- Deliberately simulate the older grant only inside this disposable
+      -- transaction. The trigger throws, rolling the grant and insert back.
+      GRANT INSERT (owner_id, title, score_test_mode) ON public.contests TO authenticated;
+      SET LOCAL ROLE authenticated;
+      SET LOCAL "request.jwt.claim.role" = 'authenticated';
+      SET LOCAL "request.jwt.claim.sub" = '${OWNER_ID}';
+      INSERT INTO public.contests (
+        owner_id,
+        title,
+        score_test_mode
+      )
+      VALUES (
+        '${OWNER_ID}'::uuid,
+        'Direct synthetic board',
+        true
+      );
+      ROLLBACK;
     `)).rejects.toThrow(/server creation boundary/i);
+    expect(await queryScalar(`
+      SELECT has_any_column_privilege('authenticated', 'public.contests', 'INSERT')::text;
+    `)).toBe('false');
+    expect(await queryScalar(`
+      SELECT count(*)::text FROM public.contests WHERE title = 'Direct synthetic board';
+    `)).toBe('0');
   });
 
   it('allows the owner to read the flag but no other authenticated owner', async () => {

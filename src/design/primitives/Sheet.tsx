@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { Glass } from './Glass';
+import { isUsableFocusTarget, lockModalScroll, registerSheet } from './modalEnvironment';
 
 interface SheetProps {
   open: boolean;
@@ -23,6 +24,7 @@ interface SheetProps {
 /** Bottom sheet dialog. Springs up from the bottom edge; Escape or backdrop closes it. */
 export function Sheet({ open, onClose, title, children, height = 'auto', width = 'default', layer = 'base', solidSurface = false, footer }: SheetProps) {
   const panelRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -37,15 +39,16 @@ export function Sheet({ open, onClose, title, children, height = 'auto', width =
 
   useEffect(() => {
     if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockModalScroll();
+    const unregister = rootRef.current ? registerSheet(rootRef.current) : () => {};
     const panel = panelRef.current;
     const content = contentRef.current;
-    const firstInContent = content?.querySelector<HTMLElement>('input, button, [href], textarea, select, [tabindex]:not([tabindex="-1"])');
+    const firstInContent = Array.from(content?.querySelectorAll<HTMLElement>('input, button, [href], textarea, select, [tabindex]') ?? []).find(isUsableFocusTarget);
     (firstInContent ?? panel)?.focus();
     return () => {
-      document.body.style.overflow = previousOverflow;
-      openerRef.current?.focus?.();
+      unregister();
+      unlock();
+      if (!openerRef.current?.closest('[inert]')) openerRef.current?.focus?.();
     };
   }, [open]);
 
@@ -68,11 +71,12 @@ export function Sheet({ open, onClose, title, children, height = 'auto', width =
       return;
     }
     if (e.key === 'Tab' && panelRef.current) {
-      const focusables = Array.from(panelRef.current.querySelectorAll<HTMLElement>('input, button, [href], textarea, select, [tabindex]:not([tabindex="-1"])')).filter((el) => !el.hasAttribute('disabled'));
-      if (focusables.length === 0) return;
+      const focusables = Array.from(panelRef.current.querySelectorAll<HTMLElement>('input, button, [href], textarea, select, [tabindex]:not([tabindex="-1"])')).filter(isUsableFocusTarget);
+      if (focusables.length === 0) { e.preventDefault(); panelRef.current.focus(); return; }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (!focusables.includes(document.activeElement as HTMLElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   };
@@ -81,7 +85,7 @@ export function Sheet({ open, onClose, title, children, height = 'auto', width =
   const layerClass = layer === 'raised' ? 'z-[60]' : 'z-50';
 
   return (
-    <div className={`fixed inset-0 ${layerClass} flex items-end justify-center`} onKeyDown={onKeyDown}>
+    <div ref={rootRef} className={`fixed inset-0 ${layerClass} flex items-end justify-center`} onKeyDown={onKeyDown}>
       <div
         data-testid="sheet-backdrop"
         className="absolute inset-0 bg-ink/60 animate-[sheet-fade_var(--g-dur-state)_var(--g-ease-state)]"

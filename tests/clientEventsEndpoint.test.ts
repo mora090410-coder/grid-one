@@ -1,13 +1,15 @@
+import { webcrypto } from 'node:crypto';
 import { beforeEach, expect, it, vi } from 'vitest';
-const { insert, from, createClient } = vi.hoisted(() => {
+const { insert, from, createClient, rpc } = vi.hoisted(() => {
   const insert = vi.fn();
   const from = vi.fn(() => ({ insert }));
-  return { insert, from, createClient: vi.fn(() => ({ from })) };
+  const rpc = vi.fn(async () => ({data:true,error:null}));
+  return { insert, from, rpc, createClient: vi.fn(() => ({ from, rpc })) };
 });
 vi.mock('@supabase/supabase-js', () => ({ createClient }));
 import { onRequestPost } from '../functions/api/events';
 
-const env = { VITE_SUPABASE_URL: 'https://test.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'server' };
+const env = { VITE_SUPABASE_URL: 'https://test.supabase.co', VITE_SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'server', GUEST_INVITE_SECRET: 'test-secret-long-enough-for-rate-limits' };
 const post = (body: string) => new Request('https://getgridone.com/api/events', {
   method: 'POST',
   headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
@@ -15,6 +17,7 @@ const post = (body: string) => new Request('https://getgridone.com/api/events', 
 });
 
 beforeEach(() => {
+  Object.assign(globalThis.crypto.subtle, { importKey: webcrypto.subtle.importKey.bind(webcrypto.subtle), sign: webcrypto.subtle.sign.bind(webcrypto.subtle) });
   vi.clearAllMocks();
   insert.mockResolvedValue({ error: null });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -72,4 +75,11 @@ it('masks database failures as 503', async () => {
 
   insert.mockRejectedValueOnce(new Error('network down'));
   expect((await onRequestPost({ request: post(JSON.stringify({ name: 'find_my_squares_opened', surface: 'viewer' })), env })).status).toBe(503);
+});
+
+it('drops excess event traffic without inserting a row', async () => {
+  rpc.mockResolvedValueOnce({data:false,error:null});
+  const response = await onRequestPost({ request: post(JSON.stringify({ name: 'find_my_squares_resolved', matchBucket: 'one' })), env });
+  expect(response.status).toBe(204);
+  expect(insert).not.toHaveBeenCalled();
 });

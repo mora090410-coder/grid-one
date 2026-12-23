@@ -57,11 +57,11 @@ describe.sequential('quarter-specific numbers: real disposable database', () => 
     expect(JSON.parse(sql(`SELECT board_data->'topAxisByQuarter' FROM contests WHERE id='${id}'`))).toEqual(sets);
     expect(sql(`SELECT (axis_locked_at IS NULL)::text FROM contests WHERE id='${id}'`)).toBe('true');
   });
-  it('rejects flattened public payloads, then locks all sets on the same allowance and strips private scan evidence', () => {
+  it('rejects flattened public payloads, then locks all sets without an allowance and strips private scan evidence', () => {
     expect(() => publish({...publicBoard,isDynamic:false})).toThrow(/locked board/);
     expect(sql(`SELECT (published_at IS NULL)::text FROM contests WHERE id='${id}'`)).toBe('true');
     expect(publish()).toBe('t');
-    expect(sql('SELECT count(*) FROM board_activations')).toBe('1');
+    expect(sql('SELECT count(*) FROM board_activations')).toBe('0');
     const projected = JSON.parse(sql('SELECT board FROM public_board_snapshots'));
     expect(projected.topAxisByQuarter).toEqual(sets);
     expect(projected.squares).toEqual(board.squares);
