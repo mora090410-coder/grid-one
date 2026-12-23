@@ -87,7 +87,8 @@ Create `.env.local` with the following variables:
 | `PUBLIC_SITE_URL` | Canonical site URL — `https://www.getgridone.com` in production |
 | `EMAIL_PROVIDER_API_KEY` | Server-only Resend sending key |
 | `EMAIL_FROM` | Verified sender identity — `GridOne <updates@parksideag.com>` in production |
-| `CRON_SECRET` | High-entropy bearer token the cron Workers present to their endpoints |
+| `CRON_SECRET` | High-entropy notification-retry bearer token on Pages and the notification Worker |
+| `SCORE_CRON_SECRET` | Separate high-entropy score-only bearer token on Pages; matching value is named `CRON_SECRET` on the score Worker |
 | `REFRESH_ENDPOINT` | HTTPS URL the one-minute score Worker calls (`/api/scores/refresh`) |
 | `RETRY_ENDPOINT` | HTTPS URL the one-minute retry Worker calls (`/api/notifications/retry`) |
 | `NOTIFICATION_TOKEN_SECRET` | High-entropy signing key for verification and unsubscribe links |
@@ -151,9 +152,11 @@ Supabase and Cloudflare dashboards before relying on anything below.
   npx wrangler deploy -c wrangler.retry-scheduler.toml
   ```
 
-- **Secrets.** `CRON_SECRET` must be set on both Workers and on the Pages project —
-  the Workers sign their cron call with it and the Pages Functions
-  (`/api/scores/refresh`, `/api/notifications/retry`) check it. `REFRESH_ENDPOINT`
+- **Secrets.** Use different high-entropy values for the two schedulers. Set
+  `SCORE_CRON_SECRET` on Pages and the matching value as `CRON_SECRET` on the
+  dedicated score Worker. Set the independent notification value as `CRON_SECRET`
+  on Pages and the notification Worker. The two Pages endpoints do not accept
+  one another’s credentials. Never put either value in source. `REFRESH_ENDPOINT`
   and `RETRY_ENDPOINT` are plain vars already committed in the two scheduler
   `wrangler.*.toml` files; override them per environment if the endpoint moves.
 - **Database.** Preserve the exact historical migration lineage. The hosted
