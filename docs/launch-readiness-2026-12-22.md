@@ -74,3 +74,7 @@ workflow. The 564 kB three.js scene remains idle-loaded so the cinematic hero is
 retained. Full theme consolidation, provider-side account enumeration configuration,
 and additional cold-load optimization are not asserted as finished; address on
 measured evidence without removing working experience or weakening tests.
+
+## Dependency security follow-through
+
+The independent database job passed the actual concurrent checkout and free-board safety cases; its one remaining assertion expected the obsolete trigger-level error, whereas migration 048 correctly denies authenticated INSERT before the trigger. The test now asserts both layers separately in disposable transactions without restoring any production grants. Registry-verified updates to React Router 7.18.5, Vite 6.4.6, Wrangler 4.177.0, design.md 0.5.0 and compatible transitive versions reduce the lockfile audit to zero known advisories at the time of the local npm audit. CI also audits dependencies at high or critical severity before typechecking/building; this is a dependency check, not a claim that the deployed application is vulnerability-free.
