@@ -231,6 +231,19 @@ describe.sequential('cron score refresh endpoint', () => {
     },
   };
 
+  it.each([
+    ['CRON_SECRET', { CRON_SECRET: undefined }],
+    ['SUPABASE_SERVICE_ROLE_KEY', { SUPABASE_SERVICE_ROLE_KEY: undefined }],
+    ['VITE_SUPABASE_URL', { VITE_SUPABASE_URL: undefined }],
+  ])('logs only the missing scheduler binding name (%s), with a generic public error', async (binding, override) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await refreshScores({ request: cronRequest('untrusted-bearer'), env: { ...cronEnv, ...override } });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'Score refresh scheduler is not configured.' });
+    expect(log.mock.calls).toEqual([['Score refresh configuration missing:', [binding]]]);
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
   it('recovers an ESPN denial through one independent date request for multiple boards', async () => {
     const admin = buildAdmin({ contests: [activeContest('one'), activeContest('two')] });
     mocks.clients.push(admin);
