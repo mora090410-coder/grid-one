@@ -60,10 +60,12 @@ quarter/family projection, capability scope, kickoff and withdrawn-snapshot
 checks. This environment cannot start Docker or open a Postgres server socket;
 no claim of full integration/concurrency coverage is made from these runs.
 
+CI now runs database integration separately from the UI job so a failed browser assertion cannot silently skip the database safety gate. Both must pass.
+
 The first candidate CI stopped on a guest page window-focus race in the regression
 test; the effect-registration synchronization was fixed without weakening its
 stale-read assertion. Mobile allocation was also corrected so the sticky editor
-cannot cover selectable squares on narrow screens. Retired checkout UI/client
+cannot cover selectable squares on narrow screens. The 09b3273 CI passed 1,410 unit tests and 242 of 243 compiled browser tests; the remaining browser assertion described the old mobile list-before-grid hierarchy. The updated regression requires the board first and the selected square immediately below it. Retired checkout UI/client
 service and obsolete prototype/plans were removed, while historic webhook,
 financial records, retired HTTP status behavior, and active guest links remain.
 
