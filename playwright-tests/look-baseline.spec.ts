@@ -84,23 +84,6 @@ for (const viewport of viewportSizes) {
         threshold: 0, maxDiffPixels: 0,
       });
     }
-    test.describe('reduced-motion homepage', () => {
-      // Static CSS 3D board art still passes through Chromium's compositor.
-      // Pin software rasterization and generic Skia CPU paths across CI hosts.
-      test.use({ launchOptions: { args: process.env.GRIDONE_BASELINE_DIAG_DEFAULT ? [] : [
-        '--disable-gpu', '--disable-gpu-compositing', '--disable-skia-runtime-opts',
-      ] } });
-      test('homepage', async ({ page }) => {
-        await page.goto('/');
-        await expect(page.getByRole('heading', { level: 1, name: 'Your team. One board. Less chasing.' })).toBeVisible();
-        const hero = page.getByTestId('homepage-first-viewport');
-        await expect(hero).toHaveAttribute('data-settled', 'true', { timeout: 15000 });
-        await expect(hero).toHaveAttribute('data-mode', 'static');
-        await expect(hero.locator('.cine-static-board')).toBeVisible();
-        await expect(hero.locator('.cine-canvas')).toBeHidden();
-        await capture(page, 'homepage');
-      });
-    });
     for (const [name, path, heading] of [
       ['create-logged-out', '/create', 'Start with your team.'],
       ['login', '/login', 'Welcome back'],

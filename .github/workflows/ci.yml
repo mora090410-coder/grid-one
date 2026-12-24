@@ -20,23 +20,23 @@ jobs:
       - run: VITE_SUPABASE_URL=https://gridone-test.supabase.invalid VITE_SUPABASE_ANON_KEY=playwright-test-anon-key npm run build
       - name: Existing default compositor diagnostic
         continue-on-error: true
-        run: GRIDONE_BASELINE_DIAG_DEFAULT=1 PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=none --output=default-compositor
+        run: GRIDONE_BASELINE_DIAG_DEFAULT=1 PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline-homepage.spec.ts --project=chromium --grep homepage --update-snapshots=none --output=default-compositor
       - name: Generate software-rendered homepage goldens
-        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=all
+        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline-homepage.spec.ts --project=chromium --grep homepage --update-snapshots=all
       - name: First exact comparison at generation host
-        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=none
+        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline-homepage.spec.ts --project=chromium --grep homepage --update-snapshots=none
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: homepage-diagnostics
           path: |
             default-compositor
-            playwright-tests/look-baseline.spec.ts-snapshots/homepage-*.png
+            playwright-tests/look-baseline-homepage.spec.ts-snapshots/homepage-*.png
             test-results
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-homepage-goldens
-          path: playwright-tests/look-baseline.spec.ts-snapshots/homepage-*.png
+          path: playwright-tests/look-baseline-homepage.spec.ts-snapshots/homepage-*.png
   compare:
     needs: generate
     strategy:
@@ -56,9 +56,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: candidate-homepage-goldens
-          path: playwright-tests/look-baseline.spec.ts-snapshots
+          path: playwright-tests/look-baseline-homepage.spec.ts-snapshots
       - name: Exact comparison in independent runner
-        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=none
+        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline-homepage.spec.ts --project=chromium --grep homepage --update-snapshots=none
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
