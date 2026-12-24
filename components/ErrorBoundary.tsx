@@ -21,7 +21,7 @@ class ErrorBoundary extends Component<Props, State> {
     }
 
     public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-        console.error('Uncaught error:', error, errorInfo);
+        if (import.meta.env.DEV) console.error('Uncaught error:', error, errorInfo);
     }
 
     public render() {
@@ -34,7 +34,7 @@ class ErrorBoundary extends Component<Props, State> {
                             <p className="font-ui text-[15px] text-fg-2">The application encountered an unexpected state. Your saved board data has not been intentionally changed.</p>
                         </div>
 
-                        {this.state.error && (
+                        {import.meta.env.DEV && this.state.error && (
                             <div className="rounded-control border border-hairline bg-panel p-3 font-mono text-[11px] text-tone-cardinal text-left overflow-auto max-h-32">
                                 {this.state.error.toString()}
                             </div>

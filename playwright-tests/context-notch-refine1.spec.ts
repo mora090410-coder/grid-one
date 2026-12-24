@@ -18,7 +18,7 @@ async function harness(page: Page) {
   });
 }
 
-test('interruption uses painted dimensions and observer does not restart in-flight height', async ({ page }, info) => {
+test('interruption uses painted dimensions and observer does not restart in-flight height', { tag: "@dev-harness" }, async ({ page }, info) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await harness(page);
   const measured = await page.evaluate(async () => {
@@ -42,7 +42,7 @@ test('interruption uses painted dimensions and observer does not restart in-flig
   expect(measured.sameHeightAnimation).toBe(true);
 });
 
-for (const width of [320, 390, 1280]) test(`medallions and measured selected-card anchor at ${width}`, async ({ page }, info) => {
+for (const width of [320, 390, 1280]) test(`medallions and measured selected-card anchor at ${width}`, { tag: "@dev-harness" }, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
   await harness(page);
   await page.evaluate(() => window.refinementNotch.activate('Refinement notch'));
@@ -91,7 +91,7 @@ for (const width of [320, 390, 1280]) test(`medallions and measured selected-car
   }
 });
 
-test('changing reduced motion cancels independent reading and all notch motion', async ({ page }) => {
+test('changing reduced motion cancels independent reading and all notch motion', { tag: "@dev-harness" }, async ({ page }) => {
   await harness(page);
   await page.evaluate(async () => {
     const path = '/tests/design/notchBrowserHarness.tsx';

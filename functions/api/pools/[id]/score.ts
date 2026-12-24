@@ -2,7 +2,7 @@ import {
   findVisiblePublicBoard,
   publicBoardNotFoundResponse,
 } from '../../../_lib/publicBoardVisibility';
-import { hasBoardActivation } from '../../../../utils/boardActivation';
+import { canRefreshBoardScore } from '../../../_lib/automaticScoreEligibility';
 import {
   applyProviderScore,
   fetchExactEventScore,
@@ -20,6 +20,7 @@ export {
 
 import {
   adminClient,
+  jsonResponse as json,
   requireUser,
   SHARE_CODE_PATTERN as sharePattern,
   UUID_PATTERN as uuidPattern,
@@ -31,14 +32,6 @@ import {
 // fresh; this only fires when the cron has stumbled for several minutes.
 const PUBLIC_REFRESH_GRACE_MS = 5 * 60_000;
 const PUBLIC_CACHE_CONTROL = 'public, s-maxage=30, stale-while-revalidate=60';
-
-export const hasActivatedBoardServices = (contest: { board_activations?: unknown } | null | undefined) =>
-  hasBoardActivation(contest?.board_activations);
-
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-  status,
-  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-});
 
 const readMilestoneProjection = async (admin: any, contestId: string) => {
   const { data, error } = await admin
@@ -110,8 +103,9 @@ export const onRequestGet: PagesFunction = async (context) => {
   const edgeCache = isPublicRef && typeof (globalThis as any).caches?.default?.match === 'function'
     ? (globalThis as any).caches.default
     : null;
+  const edgeCacheKey = new URL(`/api/pools/${ref}/score`, request.url).href;
   if (edgeCache) {
-    const cached = await edgeCache.match(request.url).catch(() => null);
+    const cached = await edgeCache.match(edgeCacheKey).catch(() => null);
     if (cached) return cached;
   }
 
@@ -125,13 +119,16 @@ export const onRequestGet: PagesFunction = async (context) => {
       'Content-Type': 'application/json',
       'Cache-Control': PUBLIC_CACHE_CONTROL,
       ETag: etag,
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex, nofollow',
     };
     if (request.headers.get('If-None-Match') === etag) {
       return new Response(null, { status: 304, headers });
     }
     const response = new Response(JSON.stringify(withPoll), { status: 200, headers });
     if (edgeCache && typeof context.waitUntil === 'function') {
-      context.waitUntil(edgeCache.put(request.url, response.clone()).catch(() => undefined));
+      context.waitUntil(edgeCache.put(edgeCacheKey, response.clone()).catch(() => undefined));
     }
     return response;
   };
@@ -152,7 +149,7 @@ export const onRequestGet: PagesFunction = async (context) => {
     // The organizer path only ever reads the caller's own board.
     const { data, error } = await admin
       .from('contests')
-      .select('id, owner_id, status, published_at, game_external_id, game_starts_at, side_team_name, side_team_abbr, top_team_name, top_team_abbr, board_activations(id)')
+      .select('id, owner_id, status, published_at, game_external_id, game_starts_at, side_team_name, side_team_abbr, top_team_name, top_team_abbr, score_test_mode')
       .eq('owner_id', ownerId)
       .eq('id', ref)
       .maybeSingle();
@@ -165,7 +162,7 @@ export const onRequestGet: PagesFunction = async (context) => {
     try {
       const visibleBoard = await findVisiblePublicBoard(admin, ref, {
         snapshot: 'contest_id',
-        contest: 'id, owner_id, status, game_external_id, game_starts_at, side_team_name, side_team_abbr, top_team_name, top_team_abbr, board_activations(id)',
+        contest: 'id, owner_id, status, published_at, game_external_id, game_starts_at, side_team_name, side_team_abbr, top_team_name, top_team_abbr, score_test_mode',
       });
       contest = visibleBoard?.contest || null;
     } catch (error: any) {
@@ -178,13 +175,15 @@ export const onRequestGet: PagesFunction = async (context) => {
       ? json({ error: 'Board not found or not published.' }, 404)
       : publicBoardNotFoundResponse();
   }
-  if (!hasActivatedBoardServices(contest)) {
-    return json({ error: 'Publish this board to use automatic live scoring and updates.' }, 402);
-  }
-
   if (!isPublicRef && (!contest.published_at || !['published', 'live', 'final'].includes(contest.status))) {
     return json({ error: 'Draw and lock the board numbers before managing scores.' }, 409);
   }
+
+  if (isPublicRef && !contest.published_at) return publicBoardNotFoundResponse();
+
+  // Old boards retain their stored results, but anonymous visits shouldn't
+  // start new provider refreshes or milestone notifications outside game day.
+  const refreshEligible = canRefreshBoardScore(contest, Date.now(), true);
 
   const { data: state } = await admin
     .from('contest_score_state')
@@ -217,11 +216,18 @@ export const onRequestGet: PagesFunction = async (context) => {
     && pendingMilestoneConfirmationDue(milestoneProjection.pendingMilestones, Date.now() - graceMs);
   if (
     current
-    && (isFreshEnough || current.game_state === 'post' || state?.scoring_mode === 'manual' || !refreshAllowed)
-    && !(pendingConfirmationDue && refreshAllowed)
+    && (isFreshEnough || current.game_state === 'post' || state?.scoring_mode === 'manual' || !refreshAllowed || !refreshEligible)
+    && !(pendingConfirmationDue && refreshAllowed && refreshEligible)
   ) {
     return respond({
       score: toClientScore(current),
+      ...milestoneProjection,
+      refreshAttempted: false,
+    });
+  }
+  if (!refreshEligible) {
+    return respond({
+      score: null,
       ...milestoneProjection,
       refreshAttempted: false,
     });
@@ -300,10 +306,8 @@ export const onRequestGet: PagesFunction = async (context) => {
       refreshAttempted: true,
     });
   } catch (error: any) {
-    console.error('Score refresh failed:', error);
-    const warning = isPublicRef
-      ? 'Live score refresh is temporarily unavailable. Showing the last known score.'
-      : error.message;
+    console.error('Score refresh failed.');
+    const warning = 'Live score refresh is temporarily unavailable. Showing the last known score.';
     if (current) return json({
       score: toClientScore(current, 'stale'),
       ...await readMilestoneProjection(admin, contest.id),
@@ -312,9 +316,7 @@ export const onRequestGet: PagesFunction = async (context) => {
       nextPollSeconds,
     });
     return json({
-      error: isPublicRef
-        ? 'Automatic score is unavailable.'
-        : (error?.message || 'Automatic score is unavailable.'),
+      error: 'Automatic score is unavailable.',
     }, 503);
   } finally {
     await admin.rpc('gridone_release_score_refresh_lease', {

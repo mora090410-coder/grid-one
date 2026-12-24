@@ -207,5 +207,5 @@ const handleRetry: PagesFunction = async ({ request, env: rawEnv }) => {
   return json(counts, counts.completionErrors > 0 ? 502 : 200);
 };
 
-export const onRequestGet = handleRetry;
+export const onRequestGet: PagesFunction = () => new Response(null, {status:405, headers:{Allow:'POST','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export const onRequestPost = handleRetry;

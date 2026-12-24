@@ -347,6 +347,8 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
 
   test('representative public controls have visible focus and 44 by 44 geometry', async ({ page }) => {
     await page.goto('/');
+    // Enter keyboard modality before programmatically reaching each target.
+    await page.keyboard.press('Tab');
     const footerLinks = page.getByRole('contentinfo').getByRole('link');
     await expect(footerLinks).toHaveCount(6);
     for (const control of [
@@ -361,7 +363,7 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
       expect(box?.width, `${label} target width`).toBeGreaterThanOrEqual(44);
       await expectTouchTarget(control);
       await control.focus();
-      await expect(control).toBeFocused();
+      await expect(control.and(page.locator(':focus-visible'))).toBeFocused();
       await expect.poll(() => control.evaluate((element) => {
         const style = getComputedStyle(element);
         return [style.outlineStyle, style.outlineWidth, style.boxShadow].join('|');
@@ -511,7 +513,8 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
     await expect(publish).toContainText('Side axis');
     await expect(publish).toContainText('What becomes public');
     await expect(publish).toContainText('What remains private');
-    await expect(publish).toContainText('0 of 1 published this season · Free');
+    // Free publishing must not surface a legacy allowance or upsell.
+    await expect(publish).not.toContainText(/published this season|choose a plan|checkout/i);
     await expect(publish.getByRole('button', { name: 'Publish viewer link' })).toBeEnabled();
 
     await cancel.click();
@@ -589,8 +592,7 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
     await openBoardTask(page, 'Game & settings');
     await page.getByLabel('Board name').fill('Conflicting title');
     await page.getByLabel('Board name').press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Game & settings' }).getByRole('status').filter({ hasText: 'Save failed' })).toBeVisible();
-    await page.getByRole('dialog', { name: 'Game & settings' }).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('#organizer-header').getByRole('status').filter({ hasText: 'Save failed' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Board actions', exact: true })).toHaveAccessibleDescription(/Save failed/);
     await openBoardTask(page, 'Game & settings');
     await page.getByLabel('Board name').fill('Conflicting title again');
@@ -645,7 +647,7 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
     await expect(firstViewport.getByRole('button', { name: 'Find my squares' })).toBeVisible();
     await expect(firstViewport.getByText(/Using the last-known score checked .+ until scoring reconnects\./i)).toBeVisible();
 
-    const firstViewportOrder = await firstViewport.evaluate((root) => {
+    const publishedHierarchy = await page.getByRole('main', { name: /Published Week 1 viewer/i }).evaluate((root) => {
       const heading = root.querySelector('h1');
       const status = root.querySelector('[role="status"]');
       // Read the button's words the way a screen reader does: skip the decorative aria-hidden arrow.
@@ -654,15 +656,16 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
         .map((node) => node.textContent ?? '').join('').trim();
       const find = Array.from(root.querySelectorAll('button')).find((button) => spokenText(button) === 'Find my squares');
       const details = Array.from(root.querySelectorAll('summary')).find((summary) => summary.textContent?.includes('All possible next scores'));
-      if (!heading || !status || !find || !details) return false;
-      const position = Node.DOCUMENT_POSITION_FOLLOWING;
-      return Boolean(
-        heading.compareDocumentPosition(status) & position
-        && status.compareDocumentPosition(find) & position
-        && find.compareDocumentPosition(details) & position
-      );
+      const grid = root.querySelector('[role="grid"]');
+      const results = root.querySelector('.g1-results-region');
+      // The narrow hierarchy reads in screen order: orient and find, scan the
+      // board, then explore possible scores and published results.
+      if (!heading || !status || !find || !grid || !details || !results) return false;
+      const chain = [heading, status, find, grid, details, results];
+      return chain.slice(1).every((element, index) =>
+        Boolean(chain[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
     });
-    expect(firstViewportOrder).toBe(true);
+    expect(publishedHierarchy).toBe(true);
 
     const findButtonBox = await firstViewport.getByRole('button', { name: 'Find my squares' }).boundingBox();
     expect(findButtonBox?.y ?? 845).toBeLessThan(844);
@@ -691,7 +694,14 @@ test.describe('Slice 2 signed-out accessibility contract automation', () => {
       ],
     });
     await page.goto('/b/ABCDEFGH');
-    await expect(page.getByRole('heading', { name: 'Final record' })).toBeVisible();
+    const finalRecord = page.getByRole('heading', { name: 'Final record' });
+    await expect(finalRecord).toBeVisible();
+    const grid = page.getByRole('grid', { name: /Football squares board/i });
+    await expect(grid).toBeVisible();
+    expect(await grid.evaluate((element) => {
+      const finalRecord = element.closest('main')?.querySelector('.g1-results-region--final');
+      return Boolean(finalRecord && finalRecord.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })).toBe(true);
     await expect(page.getByRole('heading', { name: 'What score changes the next result?' })).toHaveCount(0);
     await expect(page.getByText(/Safety \+2|Field goal \+3|Touchdown \+6/)).toHaveCount(0);
   });

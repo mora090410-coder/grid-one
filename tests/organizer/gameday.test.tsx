@@ -234,9 +234,9 @@ describe('CorrectionsCard', () => {
 });
 
 describe('DeliveryIssuesCard', () => {
-  it('renders nothing when there are no issues', () => {
-    const { container } = render(<DeliveryIssuesCard issues={[]} />);
-    expect(container).toBeEmptyDOMElement();
+  it('explains when there are no issues', () => {
+    render(<DeliveryIssuesCard issues={[]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('No email delivery issues.');
   });
 
   it('shows the heading and one line per issue when issues exist', () => {

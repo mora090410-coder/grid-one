@@ -9,6 +9,7 @@ export interface ScenarioDisclosureProps {
   selectedPlayer: string;
   servicesEnabled: boolean;
   onScenarioFocus: (coords: { left: number; top: number } | null) => void;
+  onViewSquare?: (coords: { left: number; top: number }) => void;
 }
 
 const lastKnownCopy = (checkedAt: string | null): string => {
@@ -18,7 +19,7 @@ const lastKnownCopy = (checkedAt: string | null): string => {
   return `Using the last-known score checked ${timestamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} until scoring reconnects.`;
 };
 
-const ScenarioDisclosure: React.FC<ScenarioDisclosureProps> = ({ board, game, live, selectedPlayer, servicesEnabled, onScenarioFocus }) => {
+const ScenarioDisclosure: React.FC<ScenarioDisclosureProps> = ({ board, game, live, selectedPlayer, servicesEnabled, onScenarioFocus, onViewSquare }) => {
   const titleId = React.useId();
   if (!servicesEnabled) return <p className="font-ui text-[15px] text-fg-2">Publish this board to show live scenarios.</p>;
   const model = buildScenarioModel({ board, game, live });
@@ -41,7 +42,7 @@ const ScenarioDisclosure: React.FC<ScenarioDisclosureProps> = ({ board, game, li
       onBlur={() => onScenarioFocus(null)}
       onMouseEnter={() => onScenarioFocus({ left: scenario.left, top: scenario.top })}
       onMouseLeave={() => onScenarioFocus(null)}
-      onClick={() => onScenarioFocus({ left: scenario.left, top: scenario.top })}
+      onClick={() => (onViewSquare ?? onScenarioFocus)({ left: scenario.left, top: scenario.top })}
     >
       <span className="block font-mono tabular-nums text-[15px] text-fg">{scenario.team} {scenario.label} +{scenario.points}</span>
       <span className="block font-ui text-[14px] text-fg-2">{game.topAbbr || 'Top'} column {scenario.top} × {game.leftAbbr || 'Side'} row {scenario.left} · winner: {scenario.names.length ? scenario.names.join(', ') : 'OPEN'}</span>

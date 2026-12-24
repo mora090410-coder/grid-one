@@ -1,5 +1,5 @@
 import { openBoardTask } from './helpers/organizerMocks';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/strictApiMocks';
 import { boardId, ownerId, installOrganizerBoard } from './helpers/organizerMocks';
 
 for (const width of [390, 1440]) {
@@ -8,6 +8,7 @@ for (const width of [390, 1440]) {
     // No real account or production request: all remote traffic is intercepted.
     await page.route('https://**/*', route => route.fulfill({ json: [] }));
     await installOrganizerBoard(page);
+    await page.route('**/api/events', route => route.fulfill({ status: 204 }));
     const recoveryKey = `gridone:draft-recovery:${ownerId}:${boardId}`;
     let writes = 0;
     let permitSave = false;

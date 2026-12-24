@@ -455,7 +455,6 @@ test('organizer flushes the latest draft before publishing the viewer link', asy
   await openBoardTask(page, 'Game & settings');
   await page.getByLabel('Board name').fill('Latest title');
   await page.getByLabel('Board name').press('Enter');
-  await page.getByRole('dialog', { name: 'Game & settings', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByRole('button', { name: 'Next: Preview and publish', exact: true }).click();
   await page.getByRole('dialog', { name: 'Private preview — sharing is off' }).getByRole('button', { name: 'Review and publish', exact: true }).click();

@@ -282,3 +282,36 @@ it('keeps focus on the selected square and offers only name and payment', () => 
   expect(screen.queryByRole('button', {name: 'Record buyer'})).not.toBeInTheDocument();
   expect(screen.getByLabelText('Name for these squares')).toBeInTheDocument();
 });
+
+it('keeps one roving square tab stop with directional grid movement', () => {
+  render(<Harness />);
+  const squares = screen.getAllByRole('button').filter(x => x.hasAttribute('data-cell-index'));
+  expect(squares.filter(x => x.tabIndex === 0)).toHaveLength(1);
+  expect(cell(1)).toHaveAttribute('tabindex','0');
+  cell(1).focus();
+  fireEvent.keyDown(cell(1), {key:'ArrowRight'});
+  expect(document.activeElement).toBe(cell(2));
+  fireEvent.keyDown(cell(2), {key:'ArrowDown'});
+  expect(document.activeElement).toBe(cell(12));
+  fireEvent.keyDown(cell(12), {key:'Home'});
+  expect(document.activeElement).toBe(cell(11));
+  expect(screen.getByRole('grid')).toHaveAttribute('aria-rowcount','11');
+});
+
+it('selects a whole row or column without selecting sold cells', () => {
+  render(<Harness isPublished filled={[0, 1]} />);
+  enterSelectMode();
+  fireEvent.click(screen.getByRole('button', {name:'Select row 1'}));
+  expect(pressedCells()).toHaveLength(8);
+  fireEvent.click(screen.getByRole('button', {name:'Select column 1'}));
+  expect(pressedCells()).toHaveLength(17);
+});
+
+it('submits the selected-range form from the name input', () => {
+  const onApply=vi.fn();
+  render(<RangeAssignBar count={2} isPublished={false} busy={false} onApply={onApply} onClear={vi.fn()} />);
+  const input = screen.getByLabelText('Name for these squares');
+  fireEvent.change(input, {target:{value:'Jamie'}});
+  fireEvent.submit(input.closest('form')!);
+  expect(onApply).toHaveBeenCalledWith({name:'Jamie',seller:'',paid:'unknown'});
+});

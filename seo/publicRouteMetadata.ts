@@ -62,7 +62,7 @@ export const PUBLIC_ROUTE_METADATA: PublicRouteMetadata[] = [
   {
     path: '/',
     title: 'Football Squares for Team Fundraisers | GridOne',
-    description: 'Your team. One board. Less chasing. Create a football-squares board, preview before signup, and share a viewer link. First published board free each season.',
+    description: 'Your team. One board. Less chasing. Create a football-squares board, preview before signup, and share a viewer link. Create, share and publish boards for free. No purchase required.',
     type: 'website',
     schema: [
       organization,
@@ -115,8 +115,8 @@ export const PUBLIC_ROUTE_METADATA: PublicRouteMetadata[] = [
   ),
   websiteRoute(
     '/paid',
-    'Checkout status | GridOne',
-    'Confirming your GridOne plan payment and published-board allowance.',
+    'Your boards | GridOne',
+    'Open your GridOne dashboard to find and manage your boards.',
     { noIndex: true },
   ),
   websiteRoute(

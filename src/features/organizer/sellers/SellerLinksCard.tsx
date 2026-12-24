@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../../services/supabase';
 import { CapsuleButton, Eyebrow, Glass } from '../../../design/primitives';
 import { track } from '../../instrumentation/track';
-import { allLinksMessage, parseSellerLinks, sellerShareText, sellerHandoffText, summarizeSellers, type SellerLink } from './sellerLinksModel';
+import { allLinksMessage, parseSellerLinks, sellerHandoffText, summarizeSellers, type SellerLink } from './sellerLinksModel';
 
 type Props = {
   boardId: string;
   boardTitle: string;
+  shareCode?: string | null;
+  onShareBoard?: () => void;
   shared: boolean;
   labels: (string | null)[];
   squares: string[][];
@@ -18,7 +20,7 @@ type Props = {
  * Every seller gets one public link. Buyers open it, pick that seller's
  * unsold squares, and type their name. Sellers collect the money.
  */
-export default function SellerLinksCard({ boardId, boardTitle, shared, labels, squares, clean, flush }: Props) {
+export default function SellerLinksCard({ boardId, boardTitle, shareCode, onShareBoard, shared, labels, squares, clean, flush }: Props) {
   const [links, setLinks] = useState<SellerLink[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -32,7 +34,7 @@ export default function SellerLinksCard({ boardId, boardTitle, shared, labels, s
   }, [boardId, shared]);
   const sellers = summarizeSellers(labels, squares);
   const totalSquares = sellers.reduce((sum, seller) => sum + seller.total, 0);
-  if (!sellers.length) return null;
+  if (!sellers.length) return <Glass as="section" padding="lg"><h2 className="font-display text-[28px] text-fg">Send seller links</h2><p>Assign squares to a family or seller first.</p></Glass>;
 
   const request = async (body: Record<string, string>) => {
     if (pending.current) return;
@@ -95,7 +97,7 @@ export default function SellerLinksCard({ boardId, boardTitle, shared, labels, s
   };
 
   const share = async (link: SellerLink) => {
-    const text = sellerShareText(boardTitle);
+    const text = `Buyer link for ${link.label} on ${boardTitle}. Post this so buyers can choose their squares:`;
     if (typeof navigator.share === 'function') {
       try { await navigator.share({ title: boardTitle, text, url: link.url }); return; } catch (cause) {
         if (cause instanceof DOMException && cause.name === 'AbortError') return;
@@ -110,7 +112,7 @@ export default function SellerLinksCard({ boardId, boardTitle, shared, labels, s
       <h2 id="seller-links-heading" className="font-display text-[28px] leading-tight text-fg">Send seller links</h2>
       <p className="font-ui text-[15px] text-fg-2">{sellers.length} {sellers.length === 1 ? 'seller' : 'sellers'} · {totalSquares} squares</p>
     </div>
-    {!shared ? <p className="font-ui text-[15px] text-fg-2">Share your board first. Then every seller gets their own link.</p> : <>
+    {!shared ? <><p className="font-ui text-[15px] text-fg-2">Share your board first. Then every seller gets their own link.</p>{onShareBoard && <CapsuleButton onClick={onShareBoard}>Share board now</CapsuleButton>}</> : <>
       <p className="font-ui text-[15px] text-fg-2">Each seller posts their link. Buyers pick from that seller’s squares and add their name. The seller collects the money.</p>
       {!links && <CapsuleButton disabled={busy || !clean} onClick={() => void request({ action: 'sync' })}>{busy ? 'Getting links…' : 'Get seller links'}</CapsuleButton>}
       {!clean && !links && <p className="font-ui text-[14px] text-fg-2">Links are ready once your latest changes save.</p>}
@@ -134,8 +136,8 @@ export default function SellerLinksCard({ boardId, boardTitle, shared, labels, s
               {previewing === link.code && <div id={`seller-handoff-${link.code}`} role="region" aria-label={`${link.label}’s handoff`} className="g-handoff flex flex-col gap-3 border-t border-hairline pt-4">
                 <h3 className="font-ui text-lg font-semibold text-fg">Organizer → {link.label}</h3>
                 <p className="font-ui text-base text-fg-2">Preview only. Nothing has been emailed.</p>
-                <textarea aria-label={`Handoff message for ${link.label}`} readOnly rows={9} value={sellerHandoffText(boardTitle, link, labels, squares)} className="w-full resize-y rounded-control border border-hairline bg-ground p-3 font-ui text-base leading-relaxed text-fg" />
-                <CapsuleButton aria-label={`Copy ${link.label}’s handoff`} disabled={!clean || busy} onClick={() => void copy(sellerHandoffText(boardTitle, link, labels, squares), 'Handoff copied. Nothing was emailed.')}>Copy handoff message</CapsuleButton>
+                <textarea aria-label={`Handoff message for ${link.label}`} readOnly rows={9} value={sellerHandoffText(boardTitle, link, labels, squares, shareCode)} className="w-full resize-y rounded-control border border-hairline bg-ground p-3 font-ui text-base leading-relaxed text-fg" />
+                <CapsuleButton aria-label={`Copy ${link.label}’s handoff`} disabled={!clean || busy} onClick={() => void copy(sellerHandoffText(boardTitle, link, labels, squares, shareCode), 'Handoff copied. Nothing was emailed.')}>Copy handoff message</CapsuleButton>
               </div>}
               {confirming === link.label && <p className="font-ui text-[14px] text-fg-2">The old link stops working. Squares already claimed stay claimed.</p>}
             </li>;

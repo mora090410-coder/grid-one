@@ -12,7 +12,7 @@ export function salesCells(board: BoardData) {
       blank: names.length === 0,
       family: board.allocationLabels?.[index]?.trim() || '',
       availability: board.availability?.[index] || 'unspecified',
-      buyerRecorded: Boolean(board.allocationLabels?.[index]) && !sellerSquareUnsold(board.squares[index], board.allocationLabels![index]!),
+      buyerRecorded: names.length > 0 && (!board.allocationLabels?.[index] || !sellerSquareUnsold(board.squares[index], board.allocationLabels[index]!)),
     };
   });
 }

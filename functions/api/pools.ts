@@ -126,7 +126,7 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
       }
       if (!recentCompleted.some((game) => game.id === scheduledGame.id)) {
         return jsonResponse({
-          error: 'Score-test boards are limited to the five most recent completed NFL games.',
+          error: 'Choose one of the five most recent completed NFL games to replay.',
         }, 400);
       }
     }
@@ -138,12 +138,10 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
     const validPair = isValidAxis(payload.board.leftAxis) && isValidAxis(payload.board.topAxis);
     const sideAxis = validPair ? payload.board.leftAxis : null;
     const topAxis = validPair ? payload.board.topAxis : null;
-    if (scoreTestMode && !env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!env.SUPABASE_SERVICE_ROLE_KEY) {
       return jsonResponse({ error: 'Server configuration is incomplete.' }, 503);
     }
-    const writeClient = scoreTestMode
-      ? adminClient(env)
-      : supabase;
+    const writeClient = adminClient(env);
 
     const { data, error } = await writeClient
       .from('contests')

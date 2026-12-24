@@ -10,7 +10,6 @@ vi.mock('../../services/supabase', () => ({
 import { publishBoard } from '../../src/features/organizer/workspace/publishBoard';
 import PreviewSheet from '../../src/features/organizer/workspace/PreviewSheet';
 import PublishSheet from '../../src/features/organizer/workspace/PublishSheet';
-import UpgradeSheet from '../../src/features/organizer/workspace/UpgradeSheet';
 import PublishedSheet from '../../src/features/organizer/workspace/PublishedSheet';
 
 const game: GameState = {
@@ -170,7 +169,7 @@ describe('PublishSheet', () => {
     expect(screen.getByText('0 1 2 3 4 5 6 7 8 9')).toBeInTheDocument();
     expect(screen.getByText('9 8 7 6 5 4 3 2 1 0')).toBeInTheDocument();
     expect(screen.getByText('Open squares stay OPEN on the shared board.')).toBeInTheDocument();
-    expect(screen.getByText(/2 of 5 published this season/)).toBeInTheDocument();
+    expect(screen.queryByText(/published this season/)).not.toBeInTheDocument();
 
     const cancel = screen.getByRole('button', { name: 'Cancel' });
     const publish = screen.getByRole('button', { name: 'Publish viewer link' });
@@ -214,70 +213,6 @@ describe('PublishSheet', () => {
       />,
     );
     expect(screen.getByRole('button', { name: /Publish/ })).toHaveAttribute('aria-busy', 'true');
-  });
-});
-
-describe('UpgradeSheet', () => {
-  it('allows choosing Organization without spending the free allowance first', () => {
-    const change = vi.fn();
-    render(<UpgradeSheet open tier="gameday" error={null} organizationName="" onOrganizationNameChange={vi.fn()} onClose={vi.fn()} onCheckout={vi.fn()} onTierChange={change} />);
-    fireEvent.click(screen.getByRole('radio', { name: /Organization.*79/ }));
-    expect(change).toHaveBeenCalledWith('org');
-    expect(screen.getByText(/eligible.*Game Day.*credit/i)).toBeInTheDocument();
-  });
-  it('disables checkout until the organization name is valid for org tier', () => {
-    const onCheckout = vi.fn();
-    const onChange = vi.fn();
-    const { rerender } = render(
-      <UpgradeSheet
-        open
-        tier="org"
-        error={null}
-        organizationName=""
-        onOrganizationNameChange={onChange}
-        onClose={() => {}}
-        onCheckout={onCheckout}
-      />,
-    );
-    expect(screen.getByText('Choose a plan')).toBeInTheDocument();
-    expect(screen.getByText('Organization · up to 50 boards')).toBeInTheDocument();
-    const checkoutButton = screen.getByRole('button', { name: 'Continue to Organization checkout' });
-    expect(checkoutButton).toBeDisabled();
-
-    rerender(
-      <UpgradeSheet
-        open
-        tier="org"
-        error={null}
-        organizationName="Riverside Ravens"
-        onOrganizationNameChange={onChange}
-        onClose={() => {}}
-        onCheckout={onCheckout}
-      />,
-    );
-    const enabledButton = screen.getByRole('button', { name: 'Continue to Organization checkout' });
-    expect(enabledButton).not.toBeDisabled();
-    fireEvent.click(enabledButton);
-    expect(onCheckout).toHaveBeenCalled();
-  });
-
-  it('shows gameday copy and pricing without an org name field', () => {
-    render(
-      <UpgradeSheet
-        open
-        tier="gameday"
-        error={null}
-        organizationName=""
-        onOrganizationNameChange={() => {}}
-        onClose={() => {}}
-        onCheckout={() => {}}
-      />,
-    );
-    expect(screen.getByText('Game Day · up to 5 boards')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Choose your season plan.' })).toBeInTheDocument();
-    expect(screen.getByText('$9.99 covers up to 5 boards this season, counting your first. It doesn’t reset after a game.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Continue to $9.99 checkout' })).not.toBeDisabled();
-    expect(screen.queryByLabelText('Organization name')).not.toBeInTheDocument();
   });
 });
 

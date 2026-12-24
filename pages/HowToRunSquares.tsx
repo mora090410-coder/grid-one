@@ -83,7 +83,7 @@ export const HowToRunSquares: React.FC = () => {
                         <span className="flex-none font-mono text-[13px] leading-none text-fg-3 pt-1">2</span>
                         <div>
                             <h4 className="font-ui text-[17px] font-semibold text-fg">Unlock and share</h4>
-                            <p>Once the board is ready, publish it and send the viewer link to your friends, family, or coworkers. Your first published board is free. Game Day is $9.99 once for up to 5 published boards in the 2026 season. Organization is $79 per season for up to 50 published boards.</p>
+                            <p>Once the board is ready, publish it and send the viewer link to your friends, family, or coworkers. GridOne is completely free to create, share and publish boards.</p>
                         </div>
                     </div>
 

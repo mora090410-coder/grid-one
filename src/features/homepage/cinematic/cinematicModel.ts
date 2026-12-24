@@ -67,7 +67,7 @@ export interface PickAnswer { square: number; name: string; coordinate: string; 
 export function pickAnswer(index: number): PickAnswer {
   const row = Math.floor(index / 10), column = index % 10;
   const name = SQUARES[index] || 'Open square';
-  const coordinate = `KC ${LEFT_AXIS[row]} × PHI ${TOP_AXIS[column]}`;
+  const coordinate = `PHI ${TOP_AXIS[column]} × KC ${LEFT_AXIS[row]}`;
   const matchesNow = index === NOW_SQUARE;
   const scenarios = CANDIDATES.get(index);
   let answer: string;
@@ -89,6 +89,10 @@ export const CHAPTERS: readonly Chapter[] = [
 ];
 
 /* ---------- Scroll math ---------- */
+
+/** Cover the wider hero with CSS pixels, not an unbounded WebGL backing buffer. */
+export const scenePixelRatio = (width: number, height: number, ratio: number) =>
+  Math.min(ratio || 1, 2, Math.sqrt(400_000 / Math.max(1, width * height)));
 
 export const clamp = (x: number, min = 0, max = 1) => Math.min(max, Math.max(min, x));
 export const smooth = (x: number) => x * x * (3 - 2 * x);

@@ -47,13 +47,16 @@ for (const reduced of [false, true]) {
     await page.route(`**/api/pools/${boardId}`, route => route.fulfill({ json: sample() }));
     await page.route(`**/api/pools/${boardId}/seller-links`, route => route.fulfill({ json: { links: [{ label: 'Sample seller', code: 'aaaaaaaaaaaaaaaa', url: 'https://example.test/s/aaaaaaaaaaaaaaaa' }] } }));
     await page.goto(`/boards/${boardId}`);
-    expect(await page.locator('#workspace-board').evaluate(element => Boolean(element.compareDocumentPosition(document.getElementById('seller-links-heading')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    await expect(page.locator('#workspace-board')).toBeVisible();
+    await expect(page.locator('#seller-links-heading')).toHaveCount(0);
     await page.getByRole('button', { name: 'Select squares', exact: true }).click();
     const cell = page.getByRole('button', { name: /^Square 11,/ });
     await cell.click();
     await expect(cell).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => cell.evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m42)).toBe(reduced ? 0 : -2);
     await openBoardTask(page, 'Sellers & links');
+    await expect(page.getByRole('dialog', { name: 'Sellers & links' }).locator('#seller-links-heading')).toBeVisible();
+    expect(await page.locator('#workspace-board').evaluate(element => Boolean(element.compareDocumentPosition(document.getElementById('seller-links-heading')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     await page.getByRole('button', { name: 'Get seller links', exact: true }).click();
     await page.getByRole('button', { name: 'Preview Sample seller’s handoff' }).click();
     const preview = page.getByRole('region', { name: 'Sample seller’s handoff' });

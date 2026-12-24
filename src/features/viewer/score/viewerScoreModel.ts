@@ -43,7 +43,7 @@ export const viewerAuthorityLabel = (
   if (live?.isManual) return { label: 'Manual score', detail: 'Entered by the organizer', tone: 'manual' };
   if (!live) return { label: 'Score unavailable', detail: liveStatus || 'Try again shortly', tone: 'stale' };
 
-  const source = live.sourceName || 'Automatic beta score';
+  const source = live.sourceName || 'Automatic score';
   if (live.freshness === 'refreshing') return { label: 'Refreshing', detail: `${source} · last known score shown`, tone: 'stale' };
   if (live.freshness === 'offline') return { label: 'Offline · last known', detail: source, tone: 'stale' };
   if (live.freshness === 'rejected') return { label: 'Source rejected', detail: 'Organizer review needed', tone: 'stale' };
@@ -76,3 +76,8 @@ export const buildViewerScoreModel = ({
   freshness: formatViewerFreshness(live),
   pollingText: 'Score updates about every three minutes',
 });
+
+/** A missing score isn't an outage before the scheduled kickoff. */
+export function isBeforeViewerKickoff(kickoffAt: string | undefined | null, live: LiveGameData | null, now = Date.now()): boolean {
+  return (!live || live.state === 'pre') && Boolean(kickoffAt && Date.parse(kickoffAt) > now);
+}

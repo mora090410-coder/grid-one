@@ -15,7 +15,7 @@ describe('Compact cinematic homepage', () => {
     expect(within(hero).getByRole('link', { name: 'Create your free board' })).toHaveAttribute('href', '/create');
     expect(within(hero).getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', '/demo');
     expect(within(hero).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?mode=signin');
-    expect(within(hero).getByText(/First published board free each season/)).toBeInTheDocument();
+    expect(within(hero).getByText(/Free to create, share and publish/)).toBeInTheDocument();
     expect(within(hero).getByText(/No card required/)).toBeInTheDocument();
   });
 
@@ -44,6 +44,23 @@ describe('Compact cinematic homepage', () => {
     expect(screen.queryByText('Simple pricing', { exact: true })).not.toBeInTheDocument();
   });
 
+  it('keeps the example score and current match independent of the square being inspected', () => {
+    renderPage();
+    const film = within(screen.getByRole('region', { name: 'Board film' }));
+    const summary = film.getByTestId('homepage-sample-score');
+    expect(summary).toHaveTextContent('KC 17 · PHI 14');
+    expect(summary).toHaveTextContent('Taylor M. matches now');
+    expect(summary).toHaveTextContent('PHI 4 × KC 7');
+    fireEvent.click(film.getByRole('button', { name: 'Next square' }));
+    expect(film.getByText(/Square 36/)).toBeInTheDocument();
+    expect(summary).toHaveTextContent('Taylor M. matches now');
+    fireEvent.click(film.getByRole('button', { name: 'Share' }));
+    expect(summary).toHaveTextContent('Sample game');
+    expect(summary).not.toHaveTextContent('Taylor M. matches now');
+    fireEvent.click(film.getByRole('button', { name: 'Game day' }));
+    expect(summary).toHaveTextContent('Taylor M. matches now');
+  });
+
   it('offers a keyboard-equivalent square inspector when the sample is in Game day', () => {
     renderPage();
     const film = screen.getByRole('region', { name: 'Board film' });
@@ -58,27 +75,23 @@ describe('Compact cinematic homepage', () => {
     expect(film).toHaveTextContent(/sample|simulated/i);
   });
 
-  it('keeps the canonical three plans and an action beside pricing', () => {
+  it('keeps the single free offer and an action beside it', () => {
     renderPage();
-    const pricing = screen.getByRole('region', { name: 'Your first board is free.' });
-    const plans = within(pricing).getByRole('region', { name: 'Plans' });
+    const pricing = screen.getByRole('region', { name: 'GridOne is completely free.' });
+    const plans = within(pricing).getByRole('region', { name: 'Free access' });
     for (const tier of PRICING) {
       expect(within(plans).getByRole('heading', { name: tier.name })).toBeInTheDocument();
       expect(within(plans).getByText(tier.price, { exact: true })).toBeInTheDocument();
     }
-    expect(plans).toHaveTextContent('1 published board per account per season');
-    expect(plans).toHaveTextContent(/up to 5 published boards in the 2026 season/);
-    expect(plans).toHaveTextContent(/up to 50 published boards/);
-    expect(pricing).toHaveTextContent(/organization naming|organization name/i);
-    expect(pricing).toHaveTextContent(/dashboard/i);
-    expect(pricing).toHaveTextContent(/receipt/i);
+    expect(plans).toHaveTextContent('Unlimited board sharing and publication without payment');
+    expect(plans).not.toHaveTextContent(/\$9\.99|\$79/);
     for (const feature of ['live scores', 'Find my squares', 'what wins next', 'winner emails', 'QR sharing']) expect(pricing).toHaveTextContent(feature);
     expect(within(pricing).getByRole('link', { name: 'Create your free board' })).toHaveAttribute('href', '/create');
   });
 
-  it('uses three closed FAQs and preserves the payment boundary and allowance explanation', () => {
+  it('uses three closed FAQs and preserves the payment boundary and free-access explanation', () => {
     renderPage();
-    const questions = ['Do viewers need an account?', 'Does GridOne collect square money?', 'When do I pay?'];
+    const questions = ['Do viewers need an account?', 'Does GridOne collect square money?', 'Is GridOne really free?'];
     const faq = screen.getByRole('region', { name: 'A few things to know' });
     expect(faq.querySelectorAll('details')).toHaveLength(3);
     for (const question of questions) expect(within(faq).getByText(question).closest('details')?.open).toBe(false);
@@ -87,8 +100,8 @@ describe('Compact cinematic homepage', () => {
     expect(money).toHaveTextContent(MONEY_BOUNDARY);
     const payment = within(faq).getByText(questions[2]).closest('details')!;
     fireEvent.click(within(payment).getByText(questions[2]));
-    expect(payment).toHaveTextContent(/first shared board each season is free/i);
-    expect(payment).toHaveTextContent(/Each board counts once/i);
+    expect(payment).toHaveTextContent(/completely free/i);
+    expect(payment).toHaveTextContent(/No card or purchase is required/i);
   });
 
   it('opens and closes an FAQ without losing the other questions', () => {
@@ -101,7 +114,7 @@ describe('Compact cinematic homepage', () => {
     fireEvent.click(summary);
     expect(first.open).toBe(false);
     expect(screen.getByText('Does GridOne collect square money?')).toBeInTheDocument();
-    expect(screen.getByText('When do I pay?')).toBeInTheDocument();
+    expect(screen.getByText('Is GridOne really free?')).toBeInTheDocument();
   });
 
   it('keeps concise guide and legal exits with the full no-money boundary', () => {

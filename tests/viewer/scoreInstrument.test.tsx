@@ -32,9 +32,10 @@ describe('ScoreInstrument', () => {
   });
 
   it('shows dashes before a score exists', () => {
-    render(<ScoreInstrument game={game} board={board} live={null} liveStatus="PREGAME" isSynced={false} />);
+    render(<ScoreInstrument game={{ ...game, kickoffAt: '2099-09-13T17:00:00.000Z' }} board={board} live={null} liveStatus="PREGAME" isSynced={false} />);
     expect(screen.getAllByText('—').length).toBe(2);
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for score');
+    expect(screen.getByRole('status')).toHaveTextContent('Not started');
+    expect(screen.queryByText(/offline|checked time unavailable/i)).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Kansas City score not yet available' })).toBeInTheDocument();
   });
 });

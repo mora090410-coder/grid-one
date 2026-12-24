@@ -5,6 +5,8 @@ export interface FamilyEnv {
  VITE_SUPABASE_URL: string;
  VITE_SUPABASE_ANON_KEY: string;
  SUPABASE_SERVICE_ROLE_KEY?: string;
+ SELLER_CLAIM_SECRET?: string;
+ GUEST_INVITE_SECRET?: string;
  PUBLIC_SITE_URL?: string;
 }
 export const familyResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), {

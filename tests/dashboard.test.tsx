@@ -53,7 +53,6 @@ const rows = [
     board_data: boardWithSquares(['Ann', 'Ben', 'Cara']),
     status: 'draft',
     published_at: null,
-    board_activations: [{ id: 'activation-1' }],
   },
   {
     id: 'board-2',
@@ -63,7 +62,7 @@ const rows = [
     board_data: null,
     status: 'draft',
     published_at: null,
-    board_activations: [],
+    board_activations: [{ id: "historical-activation" }],
   },
 ];
 
@@ -147,12 +146,12 @@ describe('organizer dashboard', () => {
     await screen.findByRole('link', { name: 'Chiefs Fundraiser' });
     const query = mocks.from.mock.results[0].value;
     expect(query.select).toHaveBeenCalledWith(
-      'id, title, created_at, settings, payout_descriptions, board_data, status, published_at, shared_at, board_activations(id)',
+      'id, title, created_at, settings, payout_descriptions, board_data, status, published_at, shared_at',
     );
   });
 
-  it('tags an activated board Published and an untouched board Draft', async () => {
-    useContests(rows);
+  it('tags only canonically published boards Published, ignoring historical activations', async () => {
+    useContests([{ ...rows[0], published_at: '2026-01-02T00:00:00.000Z' }, rows[1]]);
     renderDashboard();
 
     expect(await screen.findByText('Published')).toBeInTheDocument();
@@ -217,7 +216,7 @@ describe('organizer dashboard', () => {
     links.forEach((link) => expect(link).toHaveAttribute('href', '/create'));
   });
 
-  it('states the published allowance and plan once billing resolves', async () => {
+  it('does not display a commercial plan or allowance', async () => {
     mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'token-1' } } });
     vi.stubGlobal('fetch', vi.fn(async () => ({
       ok: true,
@@ -226,7 +225,8 @@ describe('organizer dashboard', () => {
     useContests(rows);
     renderDashboard();
 
-    expect(await screen.findByText('2 of 5 published · Game Day')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Your boards' })).toBeInTheDocument();
+    expect(screen.queryByText('2 of 5 published · Game Day')).not.toBeInTheDocument();
   });
 });
 

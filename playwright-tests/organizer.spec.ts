@@ -177,7 +177,7 @@ test.describe('organizer workspace contract', () => {
     const main = page.getByRole('main', { name: 'Your boards' });
     await expect(main).toBeVisible();
     await expect(main.getByRole('heading', { level: 1, name: 'Your boards' })).toBeVisible();
-    await expect(main.getByText('0 of 1 published · Free')).toBeVisible();
+    await expect(main.getByText(/\d+ of \d+ published|season plans|upgrade to/i)).toHaveCount(0);
     await expect(main.getByRole('link', { name: 'New board' }).first()).toBeVisible();
 
     await main.getByRole('link', { name: 'Parkside browser board', exact: true }).click();

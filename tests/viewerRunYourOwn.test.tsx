@@ -3,9 +3,9 @@ import { runYourOwnInvitation } from '../src/features/viewer/shell/runYourOwnInv
 
 describe('run-your-own invitation on shared boards', () => {
   it('invites every non-owner viewer, before and during the game', () => {
-    expect(runYourOwnInvitation({ demoMode: false, ownsBoard: false, gameState: null })).toBe('Running your own pool? Building a board is free.');
-    expect(runYourOwnInvitation({ demoMode: false, ownsBoard: false, gameState: 'pre' })).toBe('Running your own pool? Building a board is free.');
-    expect(runYourOwnInvitation({ demoMode: false, ownsBoard: false, gameState: 'in' })).toBe('Running your own pool? Building a board is free.');
+    expect(runYourOwnInvitation({ demoMode: false, ownsBoard: false, gameState: null })).toBe('Running your own board? Building a board is free.');
+    expect(runYourOwnInvitation({ demoMode: false, ownsBoard: false, gameState: 'pre' })).toBe('Running your own board? Building a board is free.');
+    expect(runYourOwnInvitation({ demoMode: false, ownsBoard: false, gameState: 'in' })).toBe('Running your own board? Building a board is free.');
   });
   it('keeps the existing final and demo wording', () => {
     expect(runYourOwnInvitation({ demoMode: false, ownsBoard: false, gameState: 'post' })).toBe('Bring your next game day together.');

@@ -3,7 +3,7 @@ import {
   publicBoardNotFoundResponse,
 } from '../../../_lib/publicBoardVisibility';
 import { escapeHtml, hmacSha256Hex, sha256Hex } from '../../../_lib/crypto';
-import { adminClient, type PagesFunction } from '../../../_lib/http';
+import { adminClient, jsonResponse, readJsonObject, type PagesFunction } from '../../../_lib/http';
 
 const EMAIL_PROVIDER_TIMEOUT_MS = 10_000;
 
@@ -37,10 +37,10 @@ const isValidIpv6 = (value: string) => {
 const isValidClientIp = (value: string | null): value is string =>
   Boolean(value && (isValidIpv4(value) || isValidIpv6(value)));
 
-const acceptedResponse = () => Response.json({
+const acceptedResponse = () => jsonResponse({
   accepted: true,
   message: 'If this address needs verification, check your inbox. Any already verified address remains active.',
-}, { status: 202 });
+}, 202);
 
 export const onRequestPost: PagesFunction = async ({ request, env, params }) => {
   if (
@@ -49,22 +49,23 @@ export const onRequestPost: PagesFunction = async ({ request, env, params }) => 
     || !env.EMAIL_FROM
     || !env.NOTIFICATION_TOKEN_SECRET
   ) {
-    return Response.json({ error: 'Winner email is not configured yet.' }, { status: 503 });
+    return jsonResponse({ error: 'Winner email is not configured yet.' }, 503);
   }
   const clientIp = request.headers.get('CF-Connecting-IP');
   if (!isValidClientIp(clientIp)) {
-    return Response.json({ error: 'Winner email verification is temporarily unavailable.' }, { status: 503 });
+    return jsonResponse({ error: 'Winner email verification is temporarily unavailable.' }, 503);
   }
   const shareCode = String(params.shareCode || '').toUpperCase();
-  const body = await request.json().catch(() => ({})) as { participantId?: string; email?: string };
-  const email = body.email?.trim().toLowerCase();
+  const body = await readJsonObject(request, 4096);
+  if (body instanceof Response) return body;
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (
-    !body.participantId
+    typeof body.participantId !== 'string' || !body.participantId
     || !email
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || email.length > 320
   ) {
-    return Response.json({ error: 'Enter a valid email and select your board name.' }, { status: 400 });
+    return jsonResponse({ error: 'Enter a valid email and select your board name.' }, 400);
   }
   const participantId = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
     .test(body.participantId)
@@ -79,7 +80,7 @@ export const onRequestPost: PagesFunction = async ({ request, env, params }) => 
     });
     contest = visibleBoard?.snapshot || null;
   } catch (error) {
-    console.error('Public board visibility lookup failed:', error);
+    console.error('Public board visibility lookup failed.');
   }
   if (!contest) return publicBoardNotFoundResponse();
 
@@ -98,22 +99,13 @@ export const onRequestPost: PagesFunction = async ({ request, env, params }) => 
     p_unsubscribe_token_hash: unsubscribeHash,
   });
   if (claimError) {
-    console.error('Notification claim failed:', claimError);
+    console.error('Notification claim failed.');
     return acceptedResponse();
   }
   const claim = Array.isArray(claimData) ? claimData[0] : claimData;
   if (claim?.is_throttled) {
     const retryAfter = Math.max(1, Number(claim.retry_after_seconds) || 60);
-    return Response.json(
-      { error: 'Too many verification requests. Try again later.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(retryAfter),
-          'Cache-Control': 'no-store',
-        },
-      },
-    );
+    return jsonResponse({ error: 'Too many verification requests. Try again later.' }, 429, { 'Retry-After': String(retryAfter) });
   }
   if (!claim?.should_send || !claim.claim_id || !claim.subscription_id || !claim.participant_name) {
     return acceptedResponse();
@@ -146,14 +138,14 @@ export const onRequestPost: PagesFunction = async ({ request, env, params }) => 
     providerMessageId = emailResponse.ok && providerBody?.id ? String(providerBody.id) : null;
     providerError = emailResponse.ok
       ? null
-      : String(providerBody?.message || emailResponse.statusText || 'Email provider rejected the request');
+      : `Email provider rejected the request (HTTP ${emailResponse.status})`;
     providerOutcome = emailResponse.ok ? 'sent' : 'provider_failed';
   } catch (error) {
     // Same wording as the retry worker, so both paths record comparable failures.
     const name = (error as { name?: unknown } | null)?.name;
     providerError = name === 'TimeoutError' || name === 'AbortError'
       ? 'Email provider request timed out'
-      : error instanceof Error ? error.message : String(error);
+      : 'Email provider request failed';
   }
   const { error: completionError } = await admin.rpc('gridone_complete_notification_send', {
     p_claim_id: claim.claim_id,
@@ -162,6 +154,6 @@ export const onRequestPost: PagesFunction = async ({ request, env, params }) => 
     p_provider_message_id: providerMessageId,
     p_error: providerError?.slice(0, 1000) || null,
   });
-  if (completionError) console.error('Notification completion failed:', completionError);
+  if (completionError) console.error('Notification completion failed.');
   return acceptedResponse();
 };

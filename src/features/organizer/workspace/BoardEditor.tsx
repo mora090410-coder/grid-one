@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RollingDigit } from '../../../design/liquid/RollingDigit';
 import { Glass, CapsuleTag, CapsuleButton, DigitFlow } from '../../../design/primitives';
 import type { BoardData, EntryMeta, GameState } from '../../../../types';
@@ -59,6 +59,8 @@ function BoardEditor({
   const localChangeRef = useRef(false);
   // CapsuleButton does not forward a ref, so focus is taken through the row.
   const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [activeCell, setActiveCell] = useState(0);
   const previousSelectionSize = useRef(selection.size);
   const firstFocusSignal = useRef(focusToggleSignal);
 
@@ -193,7 +195,35 @@ function BoardEditor({
     extendDrag(Number(raw));
   };
 
+  const navigable = (index: number) => !isCellDisabled(!(board.squares[index]?.length));
+  const tabCell = navigable(activeCell) ? activeCell : Array.from({length:100},(_, i)=>i).find(navigable);
   const onCellKeyDown = (index: number, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const row = Math.floor(index / 10), col = index % 10;
+    const direction = {ArrowUp: -10, ArrowDown: 10, ArrowLeft: -1, ArrowRight: 1}[event.key];
+    if (direction !== undefined || event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      const candidates: number[] = [];
+      if (event.key === 'Home' || event.key === 'End') {
+        const first = event.ctrlKey ? 0 : row * 10;
+        const last = event.ctrlKey ? 99 : row * 10 + 9;
+        for (let i = first; i <= last; i++) candidates.push(i);
+        if (event.key === 'End') candidates.reverse();
+      } else {
+        const d = direction!;
+        for (let n = index + d; n >= 0 && n < 100; n += d) {
+          if (Math.abs(d) === 1 && Math.floor(n / 10) !== row) break;
+          if (Math.abs(d) === 10 && n % 10 !== col) break;
+          candidates.push(n);
+        }
+      }
+      const next = candidates.find(navigable);
+      if (next !== undefined) {
+        setActiveCell(next);
+        gridRef.current?.querySelector<HTMLButtonElement>(`button[data-cell-index="${next}"]`)?.focus();
+        if (selectMode && event.shiftKey) toggleCell(next, true);
+      }
+      return;
+    }
     if (!selectMode) return;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -227,25 +257,27 @@ function BoardEditor({
         <span>Top (columns) · <strong className="font-semibold text-fg" title={game.topName || undefined}>{game.topAbbr || game.topName || 'Not set'}</strong> <span aria-hidden="true">→</span></span>
         <span>Side (rows) · <strong className="font-semibold text-fg" title={game.leftName || undefined}>{game.leftAbbr || game.leftName || 'Not set'}</strong> <span aria-hidden="true">↓</span></span>
       </div>
-      <div data-testid="contained-board-overflow" className="w-full min-w-0 max-w-full overflow-auto overscroll-contain rounded-card border border-hairline" style={{ contain: 'inline-size' }}>
+      <div data-testid="contained-board-overflow" className="w-full min-w-0 max-w-full max-h-[65dvh] sm:max-h-none overflow-auto overscroll-contain rounded-card border border-hairline" style={{ contain: 'inline-size' }}>
         <div className="min-w-[640px]">
           <Glass padding="md" className="g1-organizer-board" data-g1-blur="true">
             <div
+              ref={gridRef}
+              role="grid" aria-label="Board squares" aria-rowcount={11} aria-colcount={11}
               data-testid="board-grid"
               className="grid gap-1"
               style={{ gridTemplateColumns: 'repeat(11, minmax(44px, 1fr))' }}
               onPointerMove={onGridPointerMove}
             >
-              <div className={AXIS_CELL} aria-hidden="true" />
+              <div role="row" className="contents"><div role="columnheader" className={AXIS_CELL} aria-label="Axes" />
               {topDigits.map((digit, colIndex) => (
-                <div key={`top-${colIndex}`} className={AXIS_CELL}>
-                  <RollingDigit value={digit} index={colIndex} />
+                <div key={`top-${colIndex}`} role="columnheader" className={`${AXIS_CELL} g1-organizer-axis-top`}>
+                  {selectMode ? <button type="button" aria-label={`Select column ${colIndex + 1}`} className="w-full h-full rounded-cell" onClick={() => onSelectionChange(addAll(selection, selectableOnly(Array.from({length:10},(_,i)=>i*10+colIndex))))}>{digit ?? colIndex + 1}</button> : <RollingDigit value={digit} index={colIndex} />}
                 </div>
-              ))}
+              ))}</div>
               {Array.from({ length: 10 }, (_, rowIndex) => (
-                <React.Fragment key={`row-${rowIndex}`}>
-                  <div className={AXIS_CELL}>
-                    <RollingDigit value={leftDigits[rowIndex]} index={rowIndex} />
+                <div role="row" className="contents" key={`row-${rowIndex}`}>
+                  <div role="rowheader" className={`${AXIS_CELL} g1-organizer-axis-left`}>
+                    {selectMode ? <button type="button" aria-label={`Select row ${rowIndex + 1}`} className="w-full h-full rounded-cell" onClick={() => onSelectionChange(addAll(selection,selectableOnly(Array.from({length:10},(_,i)=>rowIndex*10+i))))}>{leftDigits[rowIndex] ?? rowIndex + 1}</button> : <RollingDigit value={leftDigits[rowIndex]} index={rowIndex} />}
                   </div>
                   {Array.from({ length: 10 }, (_, colIndex) => {
                     const index = rowIndex * 10 + colIndex;
@@ -265,8 +297,7 @@ function BoardEditor({
                     // flush highlight-open ring on the same colour.
                     const selectedClasses = selected ? 'ring-2 ring-action ring-offset-2 ring-offset-ground bg-action/10' : '';
                     return (
-                      <button
-                        key={index}
+                      <div key={index} role="gridcell" className="min-w-0"><button
                         type="button"
                         data-cell-index={index}
                         data-g1-seller={family ? sellerLabels.indexOf(family) % 6 + 1 : undefined}
@@ -274,11 +305,13 @@ function BoardEditor({
                         aria-label={label}
                         aria-pressed={selectMode ? selection.has(index) : undefined}
                         disabled={disabled}
+                        tabIndex={tabCell === index ? 0 : -1}
+                        onFocus={() => setActiveCell(index)}
                         onClick={(event) => onCellClick(index, event)}
                         onPointerDown={(event) => onCellPointerDown(index, event)}
                         onPointerEnter={(event) => onCellPointerEnter(index, event)}
                         onKeyDown={(event) => onCellKeyDown(index, event)}
-                        className={`g1-fill-cell flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-cell px-1 py-1 font-ui text-[12px] transition-[background-color] duration-[var(--g-dur-state)] ease-[var(--g-ease-state)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action ${selectMode ? 'touch-pan-x' : ''} ${isOpen ? openClasses : assignedClasses} ${highlightClasses} ${selectedClasses}`.trim()}
+                        className={`g1-fill-cell flex w-full h-full min-h-11 flex-col items-center justify-center gap-0.5 rounded-cell px-1 py-1 font-ui text-[12px] transition-[background-color] duration-[var(--g-dur-state)] ease-[var(--g-ease-state)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action ${selectMode ? 'touch-none' : ''} ${isOpen ? openClasses : assignedClasses} ${highlightClasses} ${selectedClasses}`.trim()}
                       >
                         <span className="g1-fill" aria-hidden="true" />
                         <span className="g1-fill-label font-mono text-[10px] text-fg-3">#{index + 1}</span>
@@ -286,10 +319,10 @@ function BoardEditor({
                         {isOpen && <span className="text-[10px]">Blank</span>}
                         {!isOpen && <span className="line-clamp-2 text-center leading-tight">{name}</span>}
                         {paid && <span className="font-mono text-[10px] text-fg-2">paid</span>}
-                      </button>
+                      </button></div>
                     );
                   })}
-                </React.Fragment>
+                </div>
               ))}
             </div>
           </Glass>

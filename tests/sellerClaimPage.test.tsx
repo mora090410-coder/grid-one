@@ -80,6 +80,8 @@ describe('SellerClaimPage', () => {
     if (count === 0) {
       expect(screen.getByText('None of Anthony’s squares are available to claim right now.')).toBeInTheDocument();
       expect(screen.queryByText('All of Anthony’s squares are taken.')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'See the whole board' })).toHaveAttribute('href','/b/ABCDEFGH');
+      expect(screen.queryByRole('button', { name: 'Pick a square above' })).not.toBeInTheDocument();
     }
   });
 
@@ -92,7 +94,7 @@ describe('SellerClaimPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Pick your squares from Anthony' })).toBeInTheDocument();
     expect(screen.getByText('$20 a square')).toBeInTheDocument();
     const squares = screen.getByRole('group', { name: 'Anthony’s squares' });
-    expect(within(squares).getByRole('button', { name: 'Square 64, taken' })).toBeDisabled();
+    expect(within(squares).getByRole('button', { name: 'Square 64, unavailable' })).toBeDisabled();
     const claimButton = screen.getByRole('button', { name: 'Pick a square above' });
     expect(claimButton).toBeDisabled();
 
@@ -113,6 +115,22 @@ describe('SellerClaimPage', () => {
     expect(JSON.parse(localStorage.getItem('gridone:find-squares:ABCDEFGH')!)).toEqual({ version: 2, participantId: null, displayName: 'Maria Lopez' });
   });
 
+  it('does not instruct the buyer to pay when no price or payment instructions are set', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(ok({ ...view, squarePrice: null, instructions: null }))
+      .mockResolvedValueOnce(ok({ cells: [61], name: 'QA Buyer', label: 'Anthony', shareCode: 'ABCDEFGH' })));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Pick your squares from Anthony' });
+    expect(screen.getByText('If payment applies, arrange it with your seller. GridOne doesn’t handle money.')).toBeVisible();
+    expect(screen.queryByText('You pay Anthony directly. GridOne doesn’t handle money.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Square 62, open' }));
+    fireEvent.change(screen.getByLabelText('Your name, as it shows on the board'), { target: { value: 'QA Buyer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Claim my square' }));
+    await screen.findByRole('heading', { name: 'You’re on the board' });
+    expect(screen.getByText('If you arranged payment separately, follow up with your seller. GridOne doesn’t handle money.')).toBeVisible();
+    expect(screen.queryByText('Pay Anthony however you usually do. GridOne doesn’t handle money.')).not.toBeInTheDocument();
+  });
+
   it('keeps the name and refreshes squares when someone else got there first', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(ok(view))
@@ -124,7 +142,7 @@ describe('SellerClaimPage', () => {
     fireEvent.change(screen.getByLabelText('Your name, as it shows on the board'), { target: { value: 'Maria' } });
     fireEvent.click(screen.getByRole('button', { name: 'Claim my square' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Someone just grabbed one of those squares. Pick another.');
-    expect(await screen.findByRole('button', { name: 'Square 62, taken' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Square 62, unavailable' })).toBeDisabled();
     expect(screen.getByLabelText('Your name, as it shows on the board')).toHaveValue('Maria');
   });
 
@@ -163,6 +181,19 @@ describe('SellerClaimPage', () => {
     expect(screen.getByLabelText('Your name, as it shows on the board')).toHaveValue('Emily');
   });
 
+  it('does not claim success or offer a blind retry after a malformed success response', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(ok(view)).mockResolvedValueOnce(ok({ cells: [], name: 'Maria' }));
+    vi.stubGlobal('fetch', fetcher);
+    renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Square 62, open' }));
+    fireEvent.change(screen.getByLabelText('Your name, as it shows on the board'), { target: { value: 'Maria' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Claim my square' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm your claim');
+    expect(screen.getByRole('button', { name: 'Claim my square' })).toBeDisabled();
+    expect(localStorage.getItem('gridone:find-squares:ABCDEFGH')).toBeNull();
+  });
+
   it('does not submit twice while a claim is in flight', async () => {
     let resolveClaim: (value: unknown) => void = () => {};
     const fetcher = vi.fn()
@@ -180,4 +211,21 @@ describe('SellerClaimPage', () => {
     resolveClaim(ok({ cells: [61], name: 'Maria', label: 'Anthony', shareCode: 'ABCDEFGH' }));
     expect(await screen.findByRole('heading', { name: 'You’re on the board' })).toBeInTheDocument();
   });
+});
+
+it.each([null, ' ', '$0', '$0.00'])('keeps a neutral instruction out of payment when price is %s', async squarePrice => {
+  const instructions = 'Text your family to join.';
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(ok({ ...view, squarePrice, instructions }))
+    .mockResolvedValueOnce(ok({ cells: [61], name: 'QA Buyer', label: 'Anthony', shareCode: 'ABCDEFGH' })));
+  renderPage();
+  await screen.findByRole('heading', { name: 'Pick your squares from Anthony' });
+  expect(screen.queryByText(/^You pay Anthony directly/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Square 62, open' }));
+  fireEvent.change(screen.getByLabelText('Your name, as it shows on the board'), { target: { value: 'QA Buyer' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Claim my square' }));
+  await screen.findByRole('heading', { name: 'You’re on the board' });
+  expect(screen.getByText(instructions)).toBeVisible();
+  expect(screen.queryByText(/^Pay Anthony however/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
 });

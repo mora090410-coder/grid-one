@@ -8,10 +8,7 @@ const currentPricingCopyFiles = [
   'src/features/homepage/sections/PriceAndClose.tsx',
   'src/features/homepage/cinematic/CinematicHomepage.tsx',
   'src/features/homepage/cinematic/cinematicModel.ts',
-  'src/features/homepage/sections/TrySampleSection.tsx',
   'src/features/homepage/sections/Footer.tsx',
-  'src/features/homepage/sections/FundraiserSection.tsx',
-  'src/features/homepage/sections/CompareSection.tsx',
   'pages/Terms.tsx',
   'pages/HowToRunSquares.tsx',
   'pages/RunYourPoolAlternative.tsx',
@@ -25,42 +22,32 @@ const currentPricingCopyFiles = [
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-// Surfaces that quote GridOne's own prices. The server charges from PAID_TIERS;
-// every price a customer reads must be one of those amounts (or the $0 free tier).
+// All current product and outward-facing copy must reflect the free-only offer.
 const gridOnePriceSurfaces = [
-  ...currentPricingCopyFiles.filter((path) => !path.endsWith('.md')),
-  'src/features/organizer/workspace/UpgradeSheet.tsx',
+  ...currentPricingCopyFiles,
 ];
 
 describe('launch pricing copy', () => {
-  it('quotes only the prices the server actually charges', async () => {
-    const { PAID_TIERS, ORGANIZATION_UPGRADE } = await import('../functions/_lib/pricingTiers');
-    const charged = new Set([...Object.values(PAID_TIERS), ORGANIZATION_UPGRADE].map((tier) => {
-      const dollars = tier.amountCents / 100;
-      return Number.isInteger(dollars) ? `$${dollars}` : `$${dollars.toFixed(2)}`;
-    }));
-    expect([...charged].sort()).toEqual(['$69.01', '$79', '$9.99']);
+  it('does not advertise retired commercial offers', () => {
     for (const path of gridOnePriceSurfaces) {
-      const quoted = read(path).match(/\$\d+(?:\.\d{2})?/g) ?? [];
-      for (const price of quoted) {
-        expect({ path, price, known: price === '$0' || charged.has(price) }).toEqual({ path, price, known: true });
-      }
+      expect(read(path)).not.toMatch(/\$(?:9\.99|69\.01|79)(?!\d)/);
     }
+    expect(read('PRODUCT.md')).toContain('GridOne is completely free');
   });
 
-  it('keeps current customer copy on the approved three-tier ladder', () => {
-    const corpus = currentPricingCopyFiles
-      .map((path) => `${path}\n${read(path)}`)
-      .join('\n');
-
-    expect(corpus).not.toMatch(/(?:^|[^\d])4\.99(?:[^\d]|$)/i);
-    expect(corpus).not.toMatch(/(?:^|[^\d])14\.99(?:[^\d]|$)/i);
-    expect(corpus).not.toMatch(/\b20\s+boards?\b/i);
-    expect(corpus).not.toMatch(/introductory\s+2026\s+season\s+pass/i);
-
-    expect(read('PRODUCT.md')).toContain('The Free tier includes **1 published board per account per season**.');
-    expect(read('PRODUCT.md')).toContain('The **Game Day** tier is **$9.99 once** for up to 5 published boards');
-    expect(read('PRODUCT.md')).toContain('The **Organization** tier is **$79 per season** for up to 50 published boards');
+  it('uses a single free offer in raw homepage metadata and removes paid launch copy', () => {
+    const html = read('index.html');
+    const json = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+    expect(json).toBeDefined();
+    const app = JSON.parse(json!)['@graph'];
+    const software = app.find((node: Record<string, unknown>) => node['@type'] === 'SoftwareApplication');
+    expect(software.offers).toHaveLength(1);
+    expect(software.offers[0]).toMatchObject({ price: '0', priceCurrency: 'USD' });
+    expect(software.offers[0].description).not.toMatch(/one published board|per season/i);
+    expect(read('AGENTS.md')).not.toMatch(/\$9\.99|\$79|1 published board per account/i);
+    expect(read('pages/ArticlesHub.tsx')).not.toMatch(/first published board is free/i);
+    expect(read('pages/Privacy.tsx')).not.toMatch(/process plan payments|Stripe for payments/i);
+    expect(read('wrangler.toml')).not.toMatch(/PAID_SIGNUP_ENABLED\s*=\s*"true"/);
   });
 
   it('keeps reviewed Beta import and the money boundary explicit in landing copy', () => {

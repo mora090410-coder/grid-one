@@ -37,7 +37,7 @@ describe('ViewerIsland', () => {
 
   it('honestly labels an unavailable score rather than inventing zeroes', () => {
     render(<ViewerIsland game={game} board={board} live={null} liveStatus="PREGAME" isSynced={false} selectedPlayer="" yourSquares={0} winsNow={false} />);
-    expect(screen.getByRole('button', { name: 'Score' })).toHaveTextContent('Waiting for score');
+    expect(screen.getByRole('button', { name: 'Score' })).not.toHaveTextContent('Waiting for score');
     expect(screen.getByRole('button', { name: 'Score' })).toHaveTextContent('Score unavailable');
   });
 

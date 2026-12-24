@@ -108,20 +108,6 @@ test('disabled link mid-selection is explained and preserves the entered name',a
   await expect(page.getByRole('heading',{name:'Your squares are claimed'})).toHaveCount(0);
 });
 
-test('disconnected prototype completes a simulated claim without app API or service requests',async({page},info)=>{
-  const apiRequests:string[]=[];const remoteRequests:string[]=[];
-  page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/api/'))apiRequests.push(url.pathname);if(!['127.0.0.1','localhost'].includes(url.hostname))remoteRequests.push(request.url());});
-  await page.goto('/dev/guest-invites');
-  await page.getByRole('button',{name:'Create guest link',exact:true}).click();
-  await page.getByRole('button',{name:/^Square 1, available/}).click();
-  await page.getByLabel('Name on your squares').fill('Jamie');
-  await page.getByRole('button',{name:'Claim 1 square',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Your squares are claimed'})).toBeVisible();
-  await expect(page.getByRole('listitem').filter({hasText:'Jamie'})).toBeVisible();
-  expect(apiRequests).toEqual([]);expect(remoteRequests).toEqual([]);
-  await page.screenshot({path:info.outputPath('prototype.png'),fullPage:true});
-});
-
 test('another guest converges through polling while disconnected without gaining the first guest receipt',async({page,browser,baseURL})=>{
   const f=await fixture(page);
   const other=await browser.newPage({baseURL});

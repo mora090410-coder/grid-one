@@ -10,7 +10,7 @@ describe('Compact fundraiser workflow', () => {
   it('shows the illustrative organizer summary before pricing, without a generic comparison table', () => {
     renderPage();
     const summary = screen.getByRole('region', { name: 'From setup to game day.' });
-    const plans = screen.getByRole('region', { name: 'Plans' });
+    const plans = screen.getByRole('region', { name: 'Free access' });
     expect(summary.compareDocumentPosition(plans) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(summary).getByRole('button', { name: 'Organizer view' }));
     expect(summary).toHaveTextContent('Family A');

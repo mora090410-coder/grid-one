@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, useSearchParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { RecoveryLanding } from './pages/RecoveryLanding';
 import FullScreenLoading from './components/loading/FullScreenLoading';
@@ -20,7 +20,6 @@ const Login = React.lazy(() => import('./pages/Login'));
 const ForgotPassword = React.lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword = React.lazy(() => import('./pages/ResetPassword'));
 const NotFound = React.lazy(() => import('./pages/NotFound'));
-const Paid = React.lazy(() => import('./pages/Paid'));
 const Privacy = React.lazy(() => import('./pages/Privacy'));
 const Terms = React.lazy(() => import('./pages/Terms'));
 const FamilyWorkspace = React.lazy(() => import('./src/features/family/FamilyWorkspace'));
@@ -56,17 +55,12 @@ const ChurchSchoolFundraiserSquares = React.lazy(() => import('./pages/ChurchSch
 const NFLOpeningWeekSquares = React.lazy(() => import('./pages/NFLOpeningWeekSquares').then((module) => ({ default: module.NFLOpeningWeekSquares })));
 const FootballSquaresApp = React.lazy(() => import('./pages/FootballSquaresApp').then((module) => ({ default: module.FootballSquaresApp })));
 const Homepage = React.lazy(loadHomepage);
-const GuestInvitePrototype = import.meta.env.DEV
-  ? React.lazy(() => import('./src/features/guest/GuestInvitePrototype'))
-  : null;
-const guestInvitePrototypePath = '/dev/guest-invites';
-
 const HomepageProductFallback = () => (
   <main className="min-h-[100dvh] bg-ink px-4 py-8 text-broadcast-white">
     <Logo variant="horizontal" tone="reversed" size={32} />
     <h1 className="mt-3 text-4xl font-black">Football squares. Made easy.</h1>
     <p className="mt-4">Create your board, share one link, and follow the scores and quarter winners.</p>
-    <p className="mt-4">First published board free. GridOne tracks the board. It does not collect square money, hold funds, settle payments, or pay winners.</p>
+    <p className="mt-4">GridOne is completely free. GridOne tracks the board. It does not collect square money, hold funds, settle payments, or pay winners.</p>
   </main>
 );
 
@@ -93,7 +87,6 @@ const App: React.FC = () => {
               <Route path="/demo" element={<BoardView demoMode={true} />} />
               <Route path="/b/:shareCode" element={<BoardView />} />
               <Route path="/p/:poolId" element={<GuestPoolPage />} />
-              {import.meta.env.DEV && GuestInvitePrototype && <Route path={guestInvitePrototypePath} element={<GuestInvitePrototype />} />}
               <Route
                 path="/boards/:boardId"
                 element={
@@ -125,7 +118,7 @@ const App: React.FC = () => {
 
               <Route path="/family" element={<FamilyWorkspace />} />
               <Route path="/s/:code" element={<SellerClaimPage />} />
-              <Route path="/paid" element={<Paid />} />
+              <Route path="/paid" element={<Navigate to="/dashboard" replace />} />
               <Route path="/articles" element={<ArticlesHub />} />
               <Route path="/articles/run-your-pool-alternative" element={<RunYourPoolAlternative />} />
               <Route path="/articles/how-to-run-super-bowl-squares" element={<HowToRunSquares />} />

@@ -24,10 +24,11 @@ import {
   publishBlocked as publishGateBlocked,
 } from '../lifecycle/workspaceGates';
 import { hasValidAxes } from '../../../../utils/boardValidation';
-import type { QuarterAxisKey } from '../../../../utils/quarterAxes';
+import { QUARTER_KEYS, QUARTER_LABELS, type QuarterAxisKey } from '../../../../utils/quarterAxes';
 import NumberSetsEditor from './NumberSetsEditor';
 import { compressImage } from '../../../../utils/image';
 import { parseBoardImage } from '../../../../services/boardImportService';
+import { formatKickoff } from '../../../../utils/formatKickoff';
 import { renderBoardPng, shareBoardPng, boardImageFilename } from '../../../../utils/boardImage';
 import { useWorkspaceDraft } from './useWorkspaceDraft';
 import { useSharedBoardRefresh } from './useSharedBoardRefresh';
@@ -75,7 +76,6 @@ import PayoutRulesCard from './PayoutRulesCard';
 import BoardToolsCard from './BoardToolsCard';
 import PreviewSheet from './PreviewSheet';
 import PublishSheet from './PublishSheet';
-import UpgradeSheet from './UpgradeSheet';
 import PublishedSheet from './PublishedSheet';
 import SharePanel from './gameday/SharePanel';
 import ScoreAuthorityCard from './gameday/ScoreAuthorityCard';
@@ -146,8 +146,6 @@ export default function OrganizerWorkspace({
   revision,
   entryMeta,
   onEntryMetaChange,
-  billing,
-  onCheckout,
   onApply,
   onPublish,
   onSavePayoutDescriptions,
@@ -226,9 +224,6 @@ export default function OrganizerWorkspace({
   // The server refused to lock names the organizer has not seen. Only a
   // reload clears it; publishing again would hit the same conflict.
   const [publishConflict, setPublishConflict] = useState(false);
-  const [upgradeTier, setUpgradeTier] = useState<'gameday' | 'org' | null>(null);
-  const [upgradeError, setUpgradeError] = useState<string | null>(null);
-  const [organizationName, setOrganizationName] = useState('');
   const [published, setPublished] = useState<PublishedBoard | null>(null);
   const [publishedOpen, setPublishedOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -415,8 +410,6 @@ export default function OrganizerWorkspace({
       setShareOpen(false);
       setNote('Your board is shared. Keep assigning squares here. Everyone sees updates at the same link.');
     } catch (error) {
-      const upgradeTo = (error as { upgradeTo?: 'gameday' | 'org' })?.upgradeTo;
-      if (upgradeTo) { setShareOpen(false); setUpgradeTier(upgradeTo); }
       setShareError(error instanceof Error ? error.message : 'Sharing failed. Try again.');
     } finally { setSharePending(false); }
   };
@@ -483,6 +476,7 @@ export default function OrganizerWorkspace({
         }
       }
       clearSelection();
+      setSelectMode(false);
       setNote(successNote);
     } catch {
       // Names may already be autosaved, and another square may have changed
@@ -520,6 +514,7 @@ export default function OrganizerWorkspace({
       const scanned = await parseBoardImage(compressed);
       setBoard((current) => ({ ...current, ...scanned }));
       setNote('Photo values preserved. Review names, team orientation and every number set before finalizing. No numbers were redrawn.');
+      setPanel(null);
     } catch (error: any) {
       setAlert(error?.message || 'The photo could not be read.');
     } finally {
@@ -547,7 +542,7 @@ export default function OrganizerWorkspace({
       const outcome = await shareBoardPng(
         blob,
         boardImageFilename(game, mode),
-        `${game.title || 'Squares board'} — ${game.dates || ''}`.trim(),
+        [game.title || 'Squares board', formatKickoff(game)].filter(Boolean).join(' — '),
       );
       if (outcome === 'downloaded') setNote('Board image saved to your downloads.');
     } catch (error: any) {
@@ -583,12 +578,7 @@ export default function OrganizerWorkspace({
         allowOpenSquares: board.allowOpenSquares === true && openCount > 0,
         revision: flushed.revision,
       });
-      if (!result.published) {
-        setPublishOpen(false);
-        setUpgradeError(result.message || null);
-        setUpgradeTier(result.upgradeTo);
-        return;
-      }
+      if (!result.published) throw new Error('Publication is temporarily unavailable. Try again.');
       setPublished(result);
       setPublishOpen(false);
       setPublishedOpen(true);
@@ -627,15 +617,6 @@ export default function OrganizerWorkspace({
     }
   };
 
-  const checkout = async () => {
-    if (!upgradeTier) return;
-    setUpgradeError(null);
-    try {
-      await onCheckout?.(upgradeTier, upgradeTier === 'org' ? organizationName.trim() : undefined);
-    } catch (error: any) {
-      setUpgradeError(error?.message || 'Checkout could not be started.');
-    }
-  };
 
   /**
    * Published boards take one of two routes out of the square sheet: a late
@@ -692,10 +673,12 @@ export default function OrganizerWorkspace({
     }
   };
 
+  const namesLocked = () => !game.kickoffAt || !Number.isFinite(Date.parse(game.kickoffAt)) || Date.now() >= Date.parse(game.kickoffAt);
   const savePublishedSquare = async (index: number, name: string, meta: EntryMeta) => {
     if (name.trim().length > 80) { setAlert('Names must be 80 characters or fewer.'); return; }
     const previous = board.squares[index]?.[0]?.trim() ?? '';
     const next = name.trim();
+    if (next !== previous && namesLocked()) { setSelectedSquare(null); setAlert('Names are locked at kickoff. You can still update private payment notes.'); return; }
     if (isBlankOpenSquareSave(previous, next)) {
       setAlert(OPEN_SQUARE_NAME_REQUIRED);
       return;
@@ -774,7 +757,7 @@ export default function OrganizerWorkspace({
     canRefresh: () => saveState.status === 'clean'
       && !familyBusy && !paymentBusy && !paymentsOpen && !rangeBusy && privateWritesPending === 0 && !privateNotesUncertain
       && !payouts.pending && selectedSquare === null && !drawRequested && !drawPreview
-      && !previewOpen && !publishOpen && !shareOpen && upgradeTier === null && panel === null,
+      && !previewOpen && !publishOpen && !shareOpen && panel === null,
     refresh: async () => { await onReload?.({ background: true }); },
   });
 
@@ -787,9 +770,16 @@ export default function OrganizerWorkspace({
     setLocatedSquare({ index });
   }} />;
   const liveScoreModel = liveData ? buildViewerScoreModel({ live: liveData, liveStatus: '', isSynced: true }) : null;
+  const visitWorkspaceHeader = () => {
+    setPanel(null);
+    const element = document.getElementById('organizer-header');
+    element?.focus();
+    element?.scrollIntoView?.({ block: 'start' });
+  };
   const visitNotchDestination = (id: string) => {
     const destinations = { 'organizer-score': 'score', 'organizer-corrections': 'results', 'organizer-share': 'share' } as const;
-    setPanel(destinations[id as keyof typeof destinations] || 'settings');
+    const destination = destinations[id as keyof typeof destinations];
+    if (destination) setPanel(destination); else visitWorkspaceHeader();
   };
   const islandExtras = {
     boardTitle: game.title?.trim() || 'Untitled board',
@@ -812,7 +802,7 @@ export default function OrganizerWorkspace({
     onShowUnassigned: openCount > 0 && !isPublished ? () => { setOrganizerTask('board'); setHighlightOpen(true); scrollToBoard(); } : undefined,
     onReviewIssue: () => {
       if (paymentIssue) { openPayments(); return; }
-      setPanel('settings');
+      visitWorkspaceHeader();
     },
     pollingText: liveScoreModel?.pollingText,
     disabled: familyBusy || paymentBusy,
@@ -857,8 +847,7 @@ export default function OrganizerWorkspace({
       onRetry={() => void retry()}
       onReload={() => void reloadLatest()}
       onLogout={onLogout}
-      actions={<><CapsuleButton variant="quiet" onClick={event => { event.currentTarget.focus(); openPayments(); }}>Payments</CapsuleButton>
-        {onCheckout && billing?.tier !== 'org' && <CapsuleButton variant="quiet" onClick={() => leaveTaskFor(() => { setUpgradeError(null); setUpgradeTier('org'); })}>Season plans</CapsuleButton>}</>}
+      actions={<><CapsuleButton variant="quiet" onClick={() => setPanel('share')}>Sharing options</CapsuleButton><CapsuleButton variant="quiet" onClick={() => setPanel('sellers')}>Seller access</CapsuleButton><CapsuleButton variant="quiet" onClick={event => { event.currentTarget.focus(); openPayments(); }}>Payment notes</CapsuleButton></>}
     />
 
     </div>
@@ -872,7 +861,7 @@ export default function OrganizerWorkspace({
         <div className="flex flex-col gap-4">
           <CapsuleButton variant="quiet" className="self-start" disabled={sharePending} onClick={() => setShareOpen(false)}>Cancel</CapsuleButton>
           <p className="font-ui text-[15px] text-fg-2">Everyone with the link can see buyer names and assigned families. The public link cannot edit. You can separately give a family a private link for its assigned squares. Private payment and contact notes stay private.</p>
-          <p className="font-ui text-[15px] text-fg-2">Share now and keep selling. Numbers stay hidden until you lock them. This counts as 1 board for the season, and locking it later doesn’t count again.</p>
+          <p className="font-ui text-[15px] text-fg-2">Share now and keep selling. Numbers stay hidden until you lock them. Sharing and publishing are free.</p>
           {shareError && <>
             <p role="alert" className="text-tone-cardinal">{shareError}</p>
             {onReload && <CapsuleButton variant="quiet" disabled={sharePending} onClick={() => {
@@ -893,6 +882,7 @@ export default function OrganizerWorkspace({
         availability={board.availability?.[selectedSquare] ?? 'unspecified'}
         meta={entryMeta[selectedSquare]}
         isPublished={isPublished}
+        nameLocked={isPublished && namesLocked()}
         hasNextOpen={openCount > 0}
         onSave={(index, name, meta, advance, allocationLabel, availability) => void (isPublished
           ? savePublishedSquare(index, name, meta)
@@ -919,7 +909,6 @@ export default function OrganizerWorkspace({
         onClose={() => setPublishOpen(false)}
         game={game}
         board={board}
-        allowance={billing}
         pending={publishPending}
         error={publishError ?? (publishBlocked ? blockerMessage(firstBlocker) ?? null : null)}
         disabled={!axesCommitted || conflicted || publishPending || publishBlocked || publishConflict}
@@ -927,17 +916,6 @@ export default function OrganizerWorkspace({
         onReload={publishConflict ? () => void reloadAfterPublishConflict() : undefined}
       />
 
-      <UpgradeSheet
-        open={upgradeTier !== null}
-        tier={upgradeTier ?? 'gameday'}
-        onTierChange={setUpgradeTier}
-        allowGameDay={billing?.tier !== 'gameday' && billing?.tier !== 'org'}
-        error={upgradeError}
-        organizationName={organizationName}
-        onOrganizationNameChange={setOrganizationName}
-        onClose={() => setUpgradeTier(null)}
-        onCheckout={() => void checkout()}
-      />
 
       <PublishedSheet
         open={publishedOpen && published !== null}
@@ -960,13 +938,13 @@ export default function OrganizerWorkspace({
   const destinations = [
     { id: 'sellers', label: 'Sellers & links', detail: 'Private access and seller links', onClick: () => setPanel('sellers') },
     { id: 'payouts', label: 'Payout rules', onClick: () => setPanel('payouts') },
-    ...(!isPublished ? [{ id: 'rules', label: 'Board rules', onClick: () => setPanel('rules') }] : []),
     { id: 'numbers', label: 'Numbers', detail: axesCommitted ? 'Review game numbers' : 'Not drawn yet', onClick: () => setPanel('numbers') },
     ...(!isPublished && !axesCommitted ? [{ id: 'draw', label: 'Draw numbers', detail: 'Review before drawing', disabled: !canEnterDraw, onClick: requestDraw }] : []),
     { id: 'preview', label: 'Buyer view', onClick: isPublished ? () => onOpenViewer?.() : () => void openPreview(), disabled: isPublished && !onOpenViewer },
     { id: 'tools', label: 'Board tools', detail: 'Review, export and import', onClick: () => setPanel('tools') },
-    ...(isPublished ? [{ id: 'payments', label: 'Payments', detail: 'Private notes', onClick: openPayments }, { id: 'delivery', label: 'Delivery issues', onClick: () => setPanel('delivery') }] : []),
-    { id: 'settings', label: 'Game & settings', detail: 'Board name, game and account', onClick: () => setPanel('settings') },
+    ...(isPublished ? [{ id: 'payments', label: 'Payments', detail: 'Private notes', onClick: openPayments }] : []),
+    ...(isPublished && notificationDeliveryIssues.length ? [{ id: 'delivery', label: 'Delivery issues', detail: String(notificationDeliveryIssues.length), onClick: () => setPanel('delivery') }] : []),
+    { id: 'settings', label: 'Game & settings', detail: 'Board name, game and account', onClick: visitWorkspaceHeader },
   ];
   const closePanel = () => { if (!familyBusy) setPanel(null); };
   return (
@@ -980,18 +958,30 @@ export default function OrganizerWorkspace({
       />
       <main inert={familyBusy || paymentBusy} aria-label={mainLabel} className="g1-quiet-workspace mx-auto max-w-6xl px-4 pb-24">
         <h1 className="sr-only">{mainLabel}</h1>
+        <div className="mb-5">{header}</div>
+        {isPublished && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-hairline bg-panel p-3" aria-label="Game day overview">
+          {liveData && liveScoreModel && <><span className="font-mono">{game.leftAbbr} {liveData.leftScore} · {game.topAbbr} {liveData.topScore}</span><span className="text-sm">{liveScoreModel.authority.label}</span></>}
+          <CapsuleButton variant="quiet" onClick={() => setPanel('score')}>Score details</CapsuleButton>
+          <CapsuleButton variant="quiet" onClick={() => setPanel('results')}>Milestone results</CapsuleButton>
+          <CapsuleButton variant="quiet" onClick={() => void copyViewerLink()}>Copy public board link</CapsuleButton>
+        </div>}
         {familyBusy && <p role="status" className="g1-workspace-message">Updating family access. Board editing will resume when this finishes.</p>}
-        {alertRegion}
+        {!panel && alertRegion}
+        {!isPublished && model.hardBlockers.some(blocker => blockerMessage(blocker)?.startsWith('Make each public name unique')) && <p className="g1-workspace-message">Make each public name unique so families can find the right squares.</p>}
         {recoveryUnavailable && saveState.status !== 'clean' && <p role="alert" className="g1-workspace-message">This browser cannot keep a recovery copy. Wait for Saved before closing or reloading this tab.</p>}
-        {note ? <p role="status" className="g1-workspace-message">{note}</p> : null}
+        {!panel && note ? <p role="status" className="g1-workspace-message">{note}</p> : null}
         <section id="workspace-board" aria-label="Board" style={{ scrollMarginTop: 180 }} className="flex min-w-0 max-w-full flex-col gap-4">
           {!isPublished && (drawRequested || drawPreview || axesCommitted) && <DrawControl
             openCount={openCount} requested={drawRequested} acknowledged={board.allowOpenSquares === true}
             drawn={axesCommitted} preview={Boolean(drawPreview)} disabled={conflicted}
+            numberMode={board.isDynamic ? 'New numbers each quarter' : 'One set for the whole game'} onChooseMode={drawPreview ? undefined : () => setPanel('numbers')}
             onAcknowledge={acknowledgeOpenSquares} onAcknowledgeWithoutDraw={acknowledgeOpenSquaresOnly}
             onKeepAssigning={() => { cancelDraw(); scrollToBoard(); }} onDraw={startPreview}
             onCommit={() => void commitDraw()} onAgain={startPreview} onReplace={replaceDraw} onCancelPreview={cancelDraw}
           />}
+          {board.isDynamic && <div role="group" aria-label="Board quarter" className="flex flex-wrap gap-2">
+            {QUARTER_KEYS.map(key => <CapsuleButton key={key} variant="quiet" aria-pressed={numberPeriod === key} onClick={() => setNumberPeriod(key)}>{QUARTER_LABELS[key]}</CapsuleButton>)}
+          </div>}
           <BoardEditor availabilityMode={!isPublished && availabilityMode} onOfferAvailability={offerAvailability}
             game={game} board={editorBoard} entryMeta={entryMeta} drawPreview={isPublished ? null : editorDrawPreview}
             highlightOpen={!isPublished && highlightOpen} isPublished={isPublished}
@@ -1012,67 +1002,64 @@ export default function OrganizerWorkspace({
           {finalRecord && <FinalRecordCard winnerHistory={gameDay.correctionHistory} onCreateAnotherBoard={runAnotherBoard} />}
         </section>
       </main>
-      {/* Each task remains mounted; switching or closing does not reset local drafts. */}
-      <IslandDialog open={panel === 'settings'} onClose={closePanel} title="Game & settings" wide>
-        {header}
-      </IslandDialog>
+      {/* Authoritative board state lives in the workspace; mount task content only while in use. */}
       <IslandDialog open={panel === 'sellers'} onClose={closePanel} title="Sellers & links">
-        <div className="flex flex-col gap-6">
+        {panel === 'sellers' && <>{alertRegion}{note && <p role="status" className="g1-workspace-message">{note}</p>}<div className="flex flex-col gap-6">
           {privateWritesPending > 0 && <p role="status">Saving private square notes. Family access will resume when this finishes.</p>}
           {privateNotesUncertain && <div role="status"><p>Refresh private notes before changing family access.</p><CapsuleButton variant="quiet" disabled={privateWritesPending > 0} onClick={() => void reloadFamilyState().catch(() => setAlert('Private notes could not be refreshed. Try again.'))}>Refresh private notes</CapsuleButton></div>}
           {activePoolId && !isPublished && <SellerLinksCard boardId={activePoolId} boardTitle={game.title || 'our board'}
-            shared={isShared} labels={board.allocationLabels ?? []} squares={board.squares}
+            shared={isShared} shareCode={shareCode} onShareBoard={() => { setPanel(null); setShareOpen(true); }} labels={board.allocationLabels ?? []} squares={board.squares}
             clean={saveState.status === 'clean' && !rangeBusy} flush={flush} />}
           {activePoolId && !isPublished && <FamilyAccessCard boardId={activePoolId} labels={board.allocationLabels ?? []}
             clean={saveState.status === 'clean' && !payouts.pending && privateWritesPending === 0 && !privateNotesUncertain && !rangeBusy}
             flush={flush} onReload={reloadFamilyState} onBusy={setFamilyBusy} />}
           {isPublished && <p>For private payment notes, open Payments.</p>}
           {!activePoolId && <p>Save this board before creating seller links.</p>}
-        </div>
+        </div></>}
       </IslandDialog>
       <IslandDialog open={panel === 'payouts'} onClose={closePanel} title="Payout rules">
-        <PayoutRulesCard descriptions={payouts.descriptions} status={payouts.status}
+        {panel === 'payouts' && <>{alertRegion}<PayoutRulesCard descriptions={payouts.descriptions} status={payouts.status}
           disabled={!activePoolId || payouts.status === 'saving'} onChange={payouts.update}
           onSavePayoutDescriptions={() => void payouts.save()} />
-      </IslandDialog>
-      <IslandDialog open={panel === 'rules'} onClose={closePanel} title="Board rules">
-        <ParticipationCard details={board.participation ?? {}} onChange={participation => setBoard(current => ({ ...current, participation }))} />
+          {!isPublished && <><ParticipationCard expanded details={board.participation ?? {}} onChange={participation => setBoard(current => ({ ...current, participation }))} />
+            <p className="font-ui text-sm text-fg-2">Joining details save with the board.</p>
+            {saveState.status !== 'clean' && <p role="status">{saveState.status === 'saving' ? 'Saving joining details…' : saveState.status === 'dirty' ? 'Joining details not saved yet.' : 'Return to the workspace to review the board save.'}</p>}</>}</>}
       </IslandDialog>
       <IslandDialog open={panel === 'numbers'} onClose={closePanel} title="Game numbers">
-        <NumberSetsEditor board={drawPreview?.topSets ? { ...board, topAxisByQuarter: drawPreview.topSets, leftAxisByQuarter: drawPreview.leftSets } : board}
+        {panel === 'numbers' && <><NumberSetsEditor board={drawPreview?.topSets ? { ...board, topAxisByQuarter: drawPreview.topSets, leftAxisByQuarter: drawPreview.leftSets } : board}
           game={game} selected={numberPeriod} onSelect={setNumberPeriod} disabled={conflicted || Boolean(drawPreview)}
-          onChange={isPublished ? undefined : next => setBoard(() => next)} />
+          onChange={isPublished ? undefined : next => setBoard(() => next)} /></>}
       </IslandDialog>
       <IslandDialog open={panel === 'tools'} onClose={closePanel} title="Board tools">
-        <div className="flex flex-col gap-6">
+        {panel === 'tools' && <>{alertRegion}{note && <p role="status" className="g1-workspace-message">{note}</p>}<div className="flex flex-col gap-6">
           {!isPublished && <div id="organizer-review"><ReconcileCard model={model} unpaidCount={unpaidCount} unknownCount={unknownCount}
             highlightOpen={highlightOpen} onToggleHighlightOpen={() => { setHighlightOpen(current => !current); setPanel(null); scrollToBoard(); }} /></div>}
           <BoardToolsCard isPublished={isPublished} exporting={exporting} onExport={mode => void exportBoard(mode)}
             hasSellers={Object.values(entryMeta).some(meta => Boolean(meta?.seller_label))}
             onImportPhoto={isPublished ? undefined : file => void importPhoto(file)} importing={importing}
             onClearNames={isPublished ? undefined : () => void clearNames()} />
-        </div>
+        </div></>}
       </IslandDialog>
       <IslandDialog open={panel === 'score'} onClose={closePanel} title="Score authority">
-        {isPublished && <div id="organizer-score"><ScoreAuthorityCard game={game} liveData={liveData}
+        {panel === 'score' && <>{alertRegion}{note && <p role="status" className="g1-workspace-message">{note}</p>}{isPublished && <div id="organizer-score"><ScoreAuthorityCard game={game} liveData={liveData}
           scoreSaveStatus={gameDay.scoreSaveStatus} isActivated={isActivated}
           onEnableAutomaticScoring={() => void gameDay.enableAutomaticScoring()}
           onEnableManualScoring={() => void gameDay.enableManualScoring()}
           onUpdateManualGameState={gameDay.updateManualGameState} onUpdateManualPeriod={gameDay.updateManualPeriod}
-          onUpdateManualQuarter={gameDay.updateManualQuarter} onSaveManualScore={() => void gameDay.saveManualScore()} /></div>}
+          onUpdateManualQuarter={gameDay.updateManualQuarter} onSaveManualScore={() => void gameDay.saveManualScore()} /></div>}</>}
       </IslandDialog>
       <IslandDialog open={panel === 'results'} onClose={closePanel} title="Published results">
-        {isPublished && <div id="organizer-corrections"><CorrectionsCard winnerHistory={gameDay.correctionHistory}
+        {panel === 'results' && <>{alertRegion}{note && <p role="status" className="g1-workspace-message">{note}</p>}{isPublished && <div id="organizer-corrections"><CorrectionsCard winnerHistory={gameDay.correctionHistory} sideLabel={game.leftAbbr} topLabel={game.topAbbr}
           draft={gameDay.correctionDraft} pending={gameDay.scoreSaveStatus === 'saving'} onDraftChange={gameDay.setCorrectionDraft}
-          onPublishCorrection={notify => void gameDay.publishCorrection(notify)} /></div>}
+          onPublishCorrection={notify => void gameDay.publishCorrection(notify)} /></div>}</>}
       </IslandDialog>
       <IslandDialog open={panel === 'share'} onClose={closePanel} title="Share board">
-        <div id="organizer-share">{isPublished || isShared
+        {panel === 'share' && <><div id="organizer-share">{isPublished || isShared
           ? <SharePanel shareUrl={shareUrl} onOpenViewer={() => onOpenViewer?.()} />
-          : <CapsuleButton disabled={sharePending || saveState.status !== 'clean'} onClick={() => { setPanel(null); setShareOpen(true); }}>Share while selling</CapsuleButton>}</div>
+          : <CapsuleButton disabled={sharePending || saveState.status !== 'clean'} onClick={() => { setPanel(null); setShareOpen(true); }}>Share while selling</CapsuleButton>}</div></>}
       </IslandDialog>
       <IslandDialog open={panel === 'delivery'} onClose={closePanel} title="Delivery issues">
-        <DeliveryIssuesCard issues={notificationDeliveryIssues} />
+        {panel === 'delivery' && <><DeliveryIssuesCard issues={notificationDeliveryIssues} /></>}
       </IslandDialog>
       {sheets}
       {paymentsPanel}

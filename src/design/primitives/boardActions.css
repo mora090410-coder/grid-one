@@ -26,7 +26,7 @@
 .g1-task-dialog-body { padding: 20px 24px 28px; }
 .g1-island-context { margin-bottom: 20px; color: var(--g1-muted); font-size: .875rem; }
 .g1-island-tiles { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
-.g1-island-tiles > button { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 96px; padding: 16px; text-align: left; border: 1px solid rgba(255,255,255,.13); border-radius: 18px; background: rgba(255,255,255,.035); overflow-wrap: anywhere; }
+.g1-island-tiles > button { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 96px; padding: 16px; text-align: left; border: 1px solid color-mix(in srgb,var(--g1-chalk) 44%,var(--g1-ground)); border-radius: 18px; background: rgba(255,255,255,.035); overflow-wrap: anywhere; }
 .g1-menu-highlight { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; opacity: 0; border-radius: 12px; transform-origin: top left; background: color-mix(in srgb,var(--g1-gold-lit) 12%,transparent); border: 1px solid color-mix(in srgb,var(--g1-gold-lit) 20%,transparent); }
 .g1-menu-highlight[data-visible="true"] { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
@@ -42,7 +42,7 @@
 .g1-island-detail h3 { margin: 0 0 8px; color: var(--g1-chalk); font-size: 1.125rem; font-weight: 600; }
 .g1-island-detail:focus-visible { outline: 2px solid var(--g1-gold-lit); outline-offset: 4px; border-radius: 12px; }
 .g1-island-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.g1-island-detail-actions button,.g1-island-secondary { min-height: 44px; padding: 10px 14px; border: 1px solid rgba(255,255,255,.2); border-radius: 12px; color: var(--g1-chalk); font-size: 1rem; }
+.g1-island-detail-actions button,.g1-island-secondary { min-height: 44px; padding: 10px 14px; border: 1px solid color-mix(in srgb,var(--g1-chalk) 44%,var(--g1-ground)); border-radius: 12px; color: var(--g1-chalk); font-size: 1rem; }
 .g1-island-secondary { margin-top: 12px; }
 .g1-board-island-host button:focus-visible,.g1-task-dialog button:focus-visible { outline: 2px solid var(--g1-gold-lit); outline-offset: 3px; }
 .g1-board-island-host button:not(:disabled),.g1-task-dialog button:not(:disabled) { cursor: pointer; }

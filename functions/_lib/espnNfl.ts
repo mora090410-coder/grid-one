@@ -191,29 +191,36 @@ export const normalizeEspnEvent = (rawEvent: unknown): ScheduledGame => {
   };
 };
 
-const normalizeLineScores = (competitor: Record<string, any>) => {
+const normalizeLineScores = (competitor: Record<string, any>, completedPeriods: number) => {
   const linescores = Array.isArray(competitor.linescores) ? competitor.linescores : [];
   const result = { Q1: 0, Q2: 0, Q3: 0, Q4: 0, OT: 0 };
 
+  const observed = new Set<number>();
   linescores.forEach((line, index) => {
     const period = Number.isInteger(line?.period) ? Number(line.period) : index + 1;
     const points = finiteInteger(
       line?.value ?? line?.displayValue,
       'ESPN event contained invalid period scoring.',
     );
+    if (observed.has(period)) throw new Error('ESPN event contained duplicate period scoring.');
+    observed.add(period);
     if (period >= 1 && period <= 4) result[`Q${period}` as 'Q1' | 'Q2' | 'Q3' | 'Q4'] = points;
     else if (period >= 5) result.OT += points;
   });
 
+  for (let period = 1; period <= completedPeriods; period += 1) {
+    if (!observed.has(period)) throw new Error('ESPN event was missing completed period scoring.');
+  }
   return result;
 };
 
 const normalizeScoredTeam = (
   competitor: unknown,
   state: ScheduledGameState,
+  completedPeriods: number,
 ): EspnTeamScore => {
   const raw = requireRecord(competitor, 'ESPN event contained an invalid scored team.');
-  const quarterScores = normalizeLineScores(raw);
+  const quarterScores = normalizeLineScores(raw, completedPeriods);
   const score = state === 'pre' && (raw.score == null || raw.score === '')
     ? 0
     : finiteInteger(raw.score, 'ESPN event contained an invalid total score.');
@@ -231,15 +238,22 @@ const scoreSnapshotFromParts = (parts: ReturnType<typeof eventParts>): EspnScore
       return Math.max(teamHighest, period);
     }, highest);
   }, 0);
+  const period = finiteInteger(status?.period ?? observedPeriods, 'ESPN event contained an invalid period.');
+  const detail = String(status?.type?.detail || status?.type?.description || '');
+  // A zero for a future or in-progress period is harmless. A completed
+  // quarter needs evidence from both teams before it can produce a winner.
+  const completedPeriods = parts.state === 'pre' ? 0
+    : parts.state === 'post' ? Math.max(4, period)
+      : period === 2 && detail.trim().toLowerCase() === 'halftime' ? 2 : Math.max(0, period - 1);
   return {
     eventId: parts.id,
     kickoffAt: parts.kickoffAt,
     state: parts.state,
-    period: finiteInteger(status?.period ?? observedPeriods, 'ESPN event contained an invalid period.'),
+    period,
     clock: String(status?.displayClock || ''),
-    detail: String(status?.type?.detail || status?.type?.description || ''),
-    homeTeam: normalizeScoredTeam(parts.home, parts.state),
-    awayTeam: normalizeScoredTeam(parts.away, parts.state),
+    detail,
+    homeTeam: normalizeScoredTeam(parts.home, parts.state, completedPeriods),
+    awayTeam: normalizeScoredTeam(parts.away, parts.state, completedPeriods),
   };
 };
 

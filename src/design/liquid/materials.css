@@ -53,7 +53,7 @@
   min-height: 48px;
   padding: 0 20px;
   border-radius: 16px;
-  border: 1px solid rgba(255,255,255,.18);
+  border: 1px solid rgba(255,255,255,.5);
   background: rgba(255,255,255,.05);
   color: var(--g1-chalk);
   font: 500 16px/1 var(--g1-font);
@@ -77,7 +77,7 @@
   --g-gold: var(--g1-gold); --g-ink: var(--g1-midnight); --g-white: var(--g1-chalk);
   --g-font-ui: var(--g1-font); --g-font-display: var(--g1-font); --g-font-mono: var(--g1-font);
   --g-radius-card: var(--g1-radius-panel); --g-radius-control: 16px;
-  --g-live: var(--g1-live); --g-tone-live: var(--g1-chalk); --g-tone-turf: var(--g1-chalk); --g-tone-cardinal: var(--g1-chalk);
+  --g-live: var(--g1-live); --g-tone-live: var(--g1-chalk); --g-tone-turf: var(--g1-chalk); --g-tone-cardinal: #F2B8C0;
 }
 .g1-grid-background { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .g1-grid-background[data-g1-grid="phone"] { display: none; }

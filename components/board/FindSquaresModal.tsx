@@ -24,6 +24,7 @@ const queryLengthBucket = (query: string) => {
 const rowClass = 'w-full min-h-11 px-3 text-left font-ui text-[16px] text-fg rounded-control hover:bg-panel-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action';
 
 const FindSquaresModal: React.FC<FindSquaresModalProps> = ({ board, selectedPlayer, onSelectPlayer, onClose }) => {
+    const suggestionsRef = React.useRef<HTMLDivElement>(null);
     const [query, setQuery] = useState('');
 
     const assignedNames = useMemo(() => distinctAssignedNames(board.squares), [board.squares]);
@@ -49,6 +50,8 @@ const FindSquaresModal: React.FC<FindSquaresModalProps> = ({ board, selectedPlay
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         if (result.autoSelect) selectPlayer(result.autoSelect);
+        else if (result.candidates.length === 1) selectPlayer(result.candidates[0]);
+        else suggestionsRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
     };
 
     return (
@@ -65,7 +68,7 @@ const FindSquaresModal: React.FC<FindSquaresModalProps> = ({ board, selectedPlay
                         onChange={(event) => setQuery(event.target.value)}
                         placeholder="Type your name"
                         className="flex-1"
-                        trailing={<CapsuleButton type="submit" disabled={!result.autoSelect}>Find</CapsuleButton>}
+                        trailing={<CapsuleButton type="submit" disabled={!hasQuery || result.candidates.length === 0}>Find</CapsuleButton>}
                     />
                 </form>
 
@@ -84,7 +87,7 @@ const FindSquaresModal: React.FC<FindSquaresModalProps> = ({ board, selectedPlay
                     ) : (
                         <>
                             <Eyebrow>{result.tier === 'exact' ? 'Choose the organizer-entered name' : 'Did you mean…'}</Eyebrow>
-                            <div className="flex flex-col" data-testid="name-suggestions">
+                            <div ref={suggestionsRef} className="flex flex-col" data-testid="name-suggestions">
                                 {result.candidates.map((name) => (
                                     <button type="button" key={name} onClick={() => selectPlayer(name)} className={rowClass}>{name}</button>
                                 ))}

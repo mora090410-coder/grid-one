@@ -94,8 +94,8 @@ test('hidden score-test mode requests at most five completed games', async ({ pa
   await page.goto('/create?scoreTest=1');
 
   await scheduleRequest;
-  await expect(page.getByText('Completed-game score test')).toBeVisible();
-  await expect(page.getByText(/five most recent final games/i)).toBeVisible();
+  await expect(page.getByText('Replay a completed game')).toBeVisible();
+  await expect(page.getByText(/five most recent completed games/i)).toBeVisible();
 });
 
 test('score-test query stays on ordinary upcoming UX without server capability', async ({ page }) => {
@@ -109,7 +109,7 @@ test('score-test query stays on ordinary upcoming UX without server capability',
   await page.goto('/create?scoreTest=1');
 
   await expect(page.getByRole('radio', { name: /DAL.*at.*WAS/i })).toBeVisible();
-  await expect(page.getByText('Completed-game score test')).toHaveCount(0);
+  await expect(page.getByText('Replay a completed game')).toHaveCount(0);
 });
 
 test('matchup selection works by keyboard on a phone-sized viewport', async ({ page }) => {

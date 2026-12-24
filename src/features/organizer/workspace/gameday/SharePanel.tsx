@@ -35,9 +35,9 @@ export default function SharePanel({ shareUrl, onOpenViewer }: SharePanelProps) 
             {copyStatus === 'copying' ? 'Copying…' : copyStatus === 'copied' ? 'Copied' : 'Copy link'}
           </CapsuleButton>
         </div>
-        <div className="hidden sm:block">
+        <div className="self-center sm:self-auto">
           <Glass as="div" padding="none" className="bg-white p-2">
-            <QRCodeSVG value={shareUrl} size={128} />
+            <QRCodeSVG title="Scan to open public board" value={shareUrl} size={128} />
           </Glass>
         </div>
       </div>

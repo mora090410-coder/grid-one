@@ -143,6 +143,7 @@ const ViewerBoardGrid: React.FC<ViewerBoardGridProps> = ({
   React.useEffect(() => {
     if (!viewSquareRequest) return;
     const { row, col } = viewSquareRequest;
+    setShowDetail(true);
     focusCell(row, col, true);
     // Explicit navigation must reveal the board in the page as well as its
     // internal scroll viewport. Immediate scrolling also respects reduced motion.
@@ -272,6 +273,7 @@ const ViewerBoardGrid: React.FC<ViewerBoardGridProps> = ({
                     data-current={cell.states.includes('current') ? 'true' : 'false'}
                     data-g1-current={cell.states.includes('current') ? 'true' : undefined}
                     data-g1-seller={seller || undefined}
+                    data-scenario={cell.states.includes('scenario') ? 'true' : undefined}
                     data-resolved={cell.states.includes('resolved') ? 'true' : 'false'}
                     data-corrected={cell.states.includes('corrected') ? 'true' : 'false'}
                     data-open={cell.states.includes('open') ? 'true' : 'false'}
@@ -289,12 +291,12 @@ const ViewerBoardGrid: React.FC<ViewerBoardGridProps> = ({
                     <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-full z-40 mt-1 hidden w-max max-w-[220px] -translate-x-1/2 whitespace-normal rounded-control bg-chyron px-2 py-1 font-ui text-[12px] text-broadcast-white shadow-[var(--g-shadow)] [@media(hover:hover)]:group-hover:block">{(cell.names.length ? cell.names.join(', ') : 'OPEN')} · {topLabel} {cell.topDigit ?? '?'} across · {sideLabel} {cell.sideDigit ?? '?'} down</span>
                     {cell.states.includes('current') && <span key={`${selectedQuarter}-${cell.topDigit}-${cell.sideDigit}`} className="g1-win-sweep" aria-hidden="true" />}
                     <span data-g1-number aria-hidden="true">{cell.rowIndex * 10 + cell.colIndex + 1}{cell.resolvedMilestones.length > 0 && !cell.states.includes('current') ? ` · ${cell.resolvedMilestones.join(', ')}` : ''}</span>
-                    <span data-g1-buyer aria-hidden="true">{cell.names.join(', ')}</span>
+                    <span data-g1-buyer data-g1-short-name={cell.displayText} aria-hidden="true">{cell.isOpen ? 'OPEN' : cell.names.join(', ')}</span>
                     <span className="flex h-full flex-col items-center justify-center gap-0.5 overflow-hidden font-medium">
                       {cell.states.includes('current') && <span className="font-mono leading-none text-ink" style={badgeStyle} aria-hidden="true">NOW</span>}
                       {cell.displayText}
                     </span>
-                    {cell.states.includes('corrected') && <span className={`absolute bottom-0.5 right-0.5 font-mono leading-none ${isWinner(cell) ? 'text-ink' : 'text-broadcast-white'}`} style={badgeStyle} aria-hidden="true">C</span>}
+                    {cell.states.includes('corrected') && <span data-g1-badge className={`absolute bottom-0.5 right-0.5 font-mono leading-none ${isWinner(cell) ? 'text-ink' : 'text-broadcast-white'}`} style={badgeStyle} aria-hidden="true">C</span>}
                   </td>
                 ); })}
               </tr>

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchLiveScoreboard } from '../functions/_lib/espnNfl';
 import { providerScoreFromEspnSnapshot } from '../functions/_lib/scoreRefresh';
 import { onRequestPost as refreshScores } from '../functions/api/scores/refresh';
@@ -150,12 +150,16 @@ const buildAdmin = (script: AdminScript) => {
   });
   const from = vi.fn((table: string) => {
     if (table === 'contests') {
+      let requiresActivation = false;
       const chain: any = {
-        select: vi.fn(() => chain),
+        select: vi.fn((projection: string) => {
+          requiresActivation = projection.includes('board_activations!inner');
+          return chain;
+        }),
         not: vi.fn(() => chain),
         in: vi.fn(() => chain),
         gte: vi.fn(() => chain),
-        lte: vi.fn(async () => ({ data: script.contests || [], error: null })),
+        lte: vi.fn(async () => ({ data: (script.contests || []).filter(contest => !requiresActivation || contest.board_activations?.length), error: null })),
       };
       return chain;
     }
@@ -184,7 +188,8 @@ const buildAdmin = (script: AdminScript) => {
 };
 
 const cronEnv = {
-  CRON_SECRET: 'cron-secret',
+  CRON_SECRET: 'notification-cron-secret',
+  SCORE_CRON_SECRET: 'cron-secret',
   VITE_SUPABASE_URL: 'https://project.supabase.co',
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
 };
@@ -213,6 +218,10 @@ beforeEach(() => {
 });
 
 describe.sequential('cron score refresh endpoint', () => {
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2025-09-28T21:00:00Z'));
+  });
+  afterEach(() => vi.restoreAllMocks());
   const alternateGame = {
     game: { id: 500, date: { timestamp: Date.parse('2025-09-28T20:25:00Z') / 1000 }, status: { short: 'HT', timer: null } },
     league: { id: 1 },
@@ -222,6 +231,19 @@ describe.sequential('cron score refresh endpoint', () => {
       away: { quarter_1: 7, quarter_2: 7, quarter_3: null, quarter_4: null, overtime: null, total: 14 },
     },
   };
+
+  it.each([
+    ['SCORE_CRON_SECRET', { SCORE_CRON_SECRET: undefined }],
+    ['SUPABASE_SERVICE_ROLE_KEY', { SUPABASE_SERVICE_ROLE_KEY: undefined }],
+    ['VITE_SUPABASE_URL', { VITE_SUPABASE_URL: undefined }],
+  ])('logs only the missing scheduler binding name (%s), with a generic public error', async (binding, override) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await refreshScores({ request: cronRequest('untrusted-bearer'), env: { ...cronEnv, ...override } });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'Score refresh scheduler is not configured.' });
+    expect(log.mock.calls).toEqual([['Score refresh configuration missing:', [binding]]]);
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
 
   it('recovers an ESPN denial through one independent date request for multiple boards', async () => {
     const admin = buildAdmin({ contests: [activeContest('one'), activeContest('two')] });
@@ -250,6 +272,13 @@ describe.sequential('cron score refresh endpoint', () => {
     expect(admin.rpcCalls.some(call => call.name === 'gridone_promote_score_snapshot')).toBe(false);
   });
 
+  it('rejects the notification scheduler credential even when both secrets exist', async () => {
+    const response = await refreshScores({ request: cronRequest(cronEnv.CRON_SECRET), env: cronEnv });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: 'Unauthorized.' });
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
   it('rejects a wrong or missing cron secret', async () => {
     const response = await refreshScores({ request: cronRequest('wrong'), env: cronEnv, params: {} });
     expect(response.status).toBe(401);
@@ -259,7 +288,7 @@ describe.sequential('cron score refresh endpoint', () => {
   it('does nothing when the LIVE_SCORING_ENABLED kill switch is off', async () => {
     const response = await refreshScores({
       request: cronRequest(),
-      env: { ...cronEnv, LIVE_SCORING_ENABLED: 'false' },
+      env: { ...cronEnv, CRON_SECRET: undefined, LIVE_SCORING_ENABLED: 'false' },
       params: {},
     });
     expect(response.status).toBe(200);
@@ -297,11 +326,19 @@ describe.sequential('cron score refresh endpoint', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('fetches ESPN once for the whole slate and refreshes every active board', async () => {
+  it('refreshes previously published free boards and still skips manual boards', async () => {
     const admin = buildAdmin({
       contests: [
-        activeContest('contest-1'),
-        activeContest('contest-2'),
+        { ...activeContest('contest-1'), board_activations: [] },
+        { ...activeContest('contest-2'), board_activations: [] },
+        { ...activeContest('draft'), status: 'draft', published_at: null },
+        { ...activeContest('unlinked'), game_external_id: null },
+        { ...activeContest('archived'), status: 'archived' },
+        { ...activeContest('expired'), game_starts_at: '2025-09-28T08:59:59Z' },
+        {
+          ...activeContest('complete'),
+          contest_score_state: [{ scoring_mode: 'automatic', milestones_finalized_at: '2025-09-28T21:00:00Z' }],
+        },
         {
           ...activeContest('contest-manual'),
           contest_score_state: [{ scoring_mode: 'manual', milestones_finalized_at: null }],

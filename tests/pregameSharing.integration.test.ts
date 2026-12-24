@@ -137,11 +137,11 @@ const bootstrapSupabasePrimitives = async () => {
   `);
 };
 
-/** Applies every migration on disk, including the new sharing migration. */
+/** Historical paid-era sharing regression through 040; current free behavior is exercised by freeBoardLifecycle.integration.test.ts. */
 const applyAllMigrations = async () => {
   const directory = resolve(process.cwd(), 'supabase/migrations');
   const files = readdirSync(directory)
-    .filter(file => /^\d{3}_.+\.sql$/.test(file))
+    .filter(file => /^\d{3}_.+\.sql$/.test(file) && Number(file.slice(0,3)) <= 40)
     .sort();
   expect(files.some(file => file.startsWith('023_'))).toBe(true);
   expect(files.some(file => file.startsWith('026_'))).toBe(true);
@@ -161,7 +161,7 @@ const share = async (id=CONTEST_ID, owner=OWNER_ID, rev?: string) => queryScalar
   SELECT row_to_json(result) FROM gridone_share_board('${id}','${owner}',${rev || await revision()}) result;
 `);
 
-describe.sequential('pregame sharing on disposable PostgreSQL',()=>{
+describe.sequential('historical pre-044 pregame sharing on disposable PostgreSQL',()=>{
  beforeAll(async()=>{
   await docker(['run','--rm','--detach','--name',containerName,'--env',`POSTGRES_PASSWORD=${DATABASE_PASSWORD}`,'--env',`POSTGRES_DB=${DATABASE_NAME}`,POSTGRES_IMAGE]);
   containerStarted=true; await waitForPostgres(); await bootstrapSupabasePrimitives(); await applyAllMigrations();

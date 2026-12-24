@@ -13,7 +13,7 @@ const homepageCorpus = () => [
   'src/features/homepage/sections/Footer.tsx',
 ].map(source).join('\n');
 
-const exactPricing = 'Your first published board is free. Game Day is $9.99 once for up to 5 published boards in the 2026 season. Organization is $79 per season for up to 50 published boards.';
+const exactPricing = 'GridOne is completely free to create, share and publish boards.';
 const exactBoundary = 'GridOne tracks the board. It does not collect square money, hold funds, settle payments, or pay winners.';
 
 describe('public conversion path', () => {
@@ -21,7 +21,7 @@ describe('public conversion path', () => {
     for (const path of ['index.html', 'App.tsx', 'src/features/viewer/details/BoardDetailsDisclosure.tsx']) {
       expect(source(path), path).toContain(exactBoundary);
     }
-    expect(source('components/BoardView.tsx')).toContain('Sample board — not a live game');
+    expect(source('src/features/viewer/score/ScoreInstrument.tsx')).toContain('Sample board — not a live game');
   });
   it('answers landing-page objections and closes with a second conversion point', () => {
     const homepage = homepageCorpus();
@@ -30,12 +30,11 @@ describe('public conversion path', () => {
       'Viewers open the link without creating an account',
       'Do viewers need an account?',
       'Does GridOne collect square money?',
-      'When do I pay?',
+      'Is GridOne really free?',
       'Public viewer link: viewing only.',
       'that seller’s unsold squares by name until the numbers lock',
       'Private family editing links are separate; payment notes stay private.',
-      'Your first board is free.',
-      'organization naming, shared dashboard, and one organization receipt',
+      'GridOne is completely free.',
       exactBoundary,
     ]) expect(homepage).toContain(copy);
     // The second conversion point must be rendered beside pricing, not just
@@ -48,7 +47,7 @@ describe('public conversion path', () => {
     const requireAuth = source('components/auth/RequireAuth.tsx');
     const login = source('pages/Login.tsx');
     expect(requireAuth).toContain('mode=signup');
-    expect(login).toContain('Start the board now. Your first published board is free, and viewers will not need an account.');
+    expect(login).toContain('Start the board now. GridOne is free, and viewers will not need an account.');
     expect(login).toContain('Create account and start board');
   });
 
@@ -85,8 +84,8 @@ describe('public conversion path', () => {
     }
   });
 
-  it('always offers a next step after checkout and on missing pages', () => {
-    expect(source('pages/Paid.tsx')).toContain("state === 'ready' && !contestId");
+  it('redirects retired payment returns and offers recovery on missing pages', () => {
+    expect(source('App.tsx')).toContain('<Route path="/paid" element={<Navigate to="/dashboard" replace />} />');
     const notFound = source('pages/NotFound.tsx');
     expect(notFound).toContain('Create a new board');
     expect(notFound).toContain('See the demo board');

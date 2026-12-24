@@ -73,7 +73,7 @@ describe('SellerLinksCard', () => {
     fireEvent.click(within(anthony).getByRole('button', { name: 'Share Anthony’s link' }));
     await waitFor(() => expect(share).toHaveBeenCalledWith({
       title: 'Lincoln Board',
-      text: 'I’m selling football squares for Lincoln Board. Pick yours here and pay me directly:',
+      text: 'Buyer link for Anthony on Lincoln Board. Post this so buyers can choose their squares:',
       url: links[0].url,
     }));
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });

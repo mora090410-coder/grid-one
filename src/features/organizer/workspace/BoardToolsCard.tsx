@@ -60,7 +60,7 @@ export default function BoardToolsCard({
         )}
         {!isPublished && (
           <label className="inline-flex items-center justify-center gap-2 rounded-capsule h-11 px-5 text-[15px] bg-panel border border-hairline text-fg font-ui cursor-pointer">
-            Import a paper board photo
+            {importing ? "Reading photo…" : "Import a paper board photo"}
             <input
               type="file"
               accept=".jpg,.jpeg,.png,.webp"

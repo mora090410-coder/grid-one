@@ -111,6 +111,8 @@ describe('GuestPoolPage', () => {
   });
 
   it('does not let a delayed background read erase a newer acknowledged hold', async () => {
+    let resolveInitial!: (value: GuestSnapshot) => void;
+    const initialRead = new Promise<GuestSnapshot>((resolve) => { resolveInitial = resolve; });
     let resolveRead!: (value: GuestSnapshot) => void;
     const delayedRead = new Promise<GuestSnapshot>((resolve) => { resolveRead = resolve; });
     const acknowledged = snapshot({
@@ -121,17 +123,25 @@ describe('GuestPoolPage', () => {
     });
     const transport: GuestTransport = {
       snapshot: vi.fn()
-        .mockResolvedValueOnce(snapshot())
+        .mockReturnValueOnce(initialRead)
         .mockReturnValueOnce(delayedRead)
         .mockResolvedValueOnce(acknowledged),
       manage: vi.fn(),
     };
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     show(transport);
-    const square = await screen.findByRole('button', { name: /Square 1, available/i });
-    fireEvent.focus(window);
+    expect(transport.snapshot).toHaveBeenCalledTimes(1);
+    // Flush the initial snapshot render and the sync hook's focus-listener effect
+    // together, before dispatching the background-read trigger.
+    await act(async () => { resolveInitial(snapshot()); });
+    const square = screen.getByRole('button', { name: /Square 1, available/i });
+    await act(async () => { fireEvent.focus(window); });
     await waitFor(() => expect(transport.snapshot).toHaveBeenCalledTimes(2));
+    expect(transport.snapshot).toHaveBeenNthCalledWith(2, { action: 'read' });
     fireEvent.click(square);
     await waitFor(() => expect(square).toHaveAttribute('aria-pressed', 'true'));
+    expect(transport.snapshot).toHaveBeenCalledTimes(3);
+    expect(transport.snapshot).toHaveBeenNthCalledWith(3, expect.objectContaining({ action: 'hold', cells: [0] }));
     await act(async () => { resolveRead(snapshot({ revision: 4, serverTime: '2026-09-20T18:00:01.000Z' })); });
     expect(square).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /Square 1, held for you/i })).toBeInTheDocument();
@@ -276,7 +286,13 @@ describe('GuestPoolPage', () => {
     };
     show(transport);
     fireEvent.click(await screen.findByRole('button', { name: 'Release my claim' }));
+    expect(transport.manage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my squares' }));
+    expect(transport.manage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Release my claim' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm release' }));
     expect(await screen.findByText(/No squares currently claimed/)).toBeInTheDocument();
+    expect(transport.manage).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Choose squares' })).toBeInTheDocument();
     expect(screen.getByText('amber-river-maple-star')).toBeInTheDocument();
   });

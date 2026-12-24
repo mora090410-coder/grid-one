@@ -10,7 +10,7 @@ export function buildOrganizerIslandSummary(input: OrganizerIslandProps) {
           : save === 'offline' ? 'Offline · changes not saved'
             : save === 'recovered' ? 'Recovered · review changes'
               : save === 'saved' ? 'Saved' : 'Local preview';
-  const issue = ['conflict', 'error', 'failed', 'offline'].includes(save ?? '');
+  const issue = ['conflict', 'error', 'failed', 'offline', 'recovered'].includes(save ?? '');
   const unpaid = input.unpaid ?? 0;
   const unknown = input.unknown ?? Math.max(0, input.filled - input.paid - unpaid);
   let label = `${input.filled} of 100 assigned`;

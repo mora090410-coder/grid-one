@@ -24,20 +24,19 @@ Read the material that governs the current uncertainty or affected surface; do n
    - `docs/accessibility-contract.md`
    - `docs/DESIGN_TOKENS.md`
 
-`docs/REFACTOR_LOG.md` is the append-only execution record. Append within the authorized write scope; do not rewrite existing entries. If it is protected for a task, keep the report in that task's approved output location instead.
+`docs/REFACTOR_LOG.md` is the append-only historical execution record, not current product authority. Retired drafts and historical evidence are indexed in docs/RETIRED_PLANS.md. Append within the authorized write scope; do not rewrite existing entries. If it is protected for a task, keep the report in that task's approved output location instead.
 
 ## Product contracts that may not drift
 
-- Free: 1 published board per account per season.
-- Game Day: $9.99 once for up to 5 published boards in the 2026 season.
-- Organization: $79 per season for up to 50 published boards plus the documented organization features.
-- The ladder is written once, in `src/features/homepage/pricing.ts`. `tests/pricingCopyConsistency.test.ts` enforces it across the customer-facing corpus.
+- GridOne is completely free to create, edit, share and publish without commercial board limits. Checkout is retired. Protect historical financial records for reconciliation; they never determine free publication.
+- The free-only offer is written in `src/features/homepage/pricing.ts`. `tests/pricingCopyConsistency.test.ts` enforces public copy and metadata consistency.
+- Preserve hosted migration history: 041 nullable game draft, 042 unified participant links, 043 atomic square mutations, and 044 remove allowance gates are already occupied. Never overwrite or reuse a deployed number; inspect definitions and obtain separate authorization before applying new migrations.
 - GridOne never collects square money, holds funds, adjudicates off-platform payment, or pays winners.
 - One signed-in organizer owns each board; public viewers cannot edit. Optional private family links may edit scoped names/availability before finalization, with database-enforced revision, revocation, and scope checks. Public seller links (Anthony-approved 2026-09-23) let anyone holding one claim that seller's unsold squares by name before the numbers lock; the database enforces scope, lock, and one-winner races, and nothing else is editable through them.
 - Manual score authority is canonical until deliberately returned to automatic; stale automatic data never overwrites manual or newer state.
 - Number mode (Anthony-approved 2026-09-23): a board uses either one 0–9 top/side set for the whole game or new sets for each quarter (1st, 2nd, 3rd, Final; Final includes overtime). Every locked set has ten unique digits. Names and square positions never move between quarters. Winners for each milestone use that milestone's set, in the browser and in the database (`gridone_axis_for_milestone`). Never flatten one mode into the other or substitute another period's numbers.
 - OPEN outcomes stay OPEN, do not roll over, and send no winner email.
-- Public label and milestone corrections are audited and viewer-visible; private payment, seller, and contact metadata stays private.
+- Published square labels lock at kickoff. Pre-kickoff name edits retain the internal audit record; milestone score corrections are audited and viewer-visible. Private payment, seller, and contact metadata stays private.
 
 ## Architecture and feature seams
 

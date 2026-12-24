@@ -12,7 +12,7 @@ import { installOrganizerSession } from './helpers/organizerMocks';
 const holdAuthClient = async (page: Page) => {
   let release!: () => void;
   const released = new Promise<void>((done) => { release = done; });
-  await page.route(/\/services\/supabase\.ts(\?.*)?$/, async (route) => {
+  await page.route(/\/(?:services\/supabase\.ts|assets\/supabase-[\w-]+\.js)(?:\?.*)?$/, async (route) => {
     await released;
     await route.continue().catch(() => undefined);
   });

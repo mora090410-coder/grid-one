@@ -21,18 +21,19 @@ export const sellerShareText = (boardTitle: string) =>
   `I’m selling football squares for ${boardTitle}. Pick yours here and pay me directly:`;
 
 /** Organizer-to-seller packet. This is a draft to copy, never a delivery receipt. */
-export const sellerHandoffText = (boardTitle: string, link: SellerLink, labels: (string | null)[], squares: string[][]): string => {
+export const sellerHandoffText = (boardTitle: string, link: SellerLink, labels: (string | null)[], squares: string[][], shareCode?: string | null): string => {
   const positions = labels.slice(0, 100).flatMap((label, index) => label === link.label ? [index + 1] : []);
-  const remaining = positions.filter(number => squares[number - 1]?.[0] === link.label).length;
+  const remaining = positions.filter(number => sellerSquareUnsold(squares[number - 1], link.label)).length;
   return [
     `Hi ${link.label}, here are your ${positions.length} squares for ${boardTitle}:`,
     positions.join(', '),
-    `${remaining} still carry your name.`,
+    `${remaining} unclaimed.`,
     '',
     'Share this buyer claim link with your people:',
     link.url,
     'This is for buyers to pick your unsold squares before numbers lock, not a seller-management page.',
     'Buyers pay you directly. GridOne does not collect or distribute square money.',
+    ...(shareCode && /^[A-Za-z0-9]{4,32}$/.test(shareCode) ? [`See the whole board: ${new URL(`/b/${shareCode}`, link.url).href}`] : []),
   ].join('\n');
 };
 

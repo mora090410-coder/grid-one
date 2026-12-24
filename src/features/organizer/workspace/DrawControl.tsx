@@ -9,6 +9,8 @@ export interface DrawControlProps {
   drawn: boolean;
   preview: boolean;
   disabled: boolean;
+  numberMode?: string;
+  onChooseMode?: () => void;
   onAcknowledge: () => void;
   /** Accepts the open squares without staging a fresh draw. */
   onAcknowledgeWithoutDraw: () => void;
@@ -35,6 +37,8 @@ export default function DrawControl({
   drawn,
   preview,
   disabled,
+  numberMode,
+  onChooseMode,
   onAcknowledge,
   onAcknowledgeWithoutDraw,
   onKeepAssigning,
@@ -43,11 +47,13 @@ export default function DrawControl({
   onReplace,
   onCancelPreview,
 }: DrawControlProps) {
+  const mode = numberMode ? <div className="flex flex-wrap items-center gap-2"><span className="text-sm">{numberMode}</span>{onChooseMode && <CapsuleButton variant="quiet" disabled={disabled} onClick={onChooseMode}>Change number mode</CapsuleButton>}</div> : null;
   if (requested && openCount > 0 && !acknowledged) {
     const heading = `${openCount} squares are open. Draw anyway?`;
     return (
       <Glass role="group" aria-label={heading} className="flex flex-col gap-3">
         <h2 className="font-display text-[20px] leading-[1.1] text-fg">{heading}</h2>
+        {mode}
         <p className="font-ui text-[14px] text-fg-2">
           Open squares stay open. You can still fill them before kickoff.
         </p>
@@ -62,6 +68,7 @@ export default function DrawControl({
   if (preview) {
     return (
       <Glass className="flex flex-col gap-3">
+        {mode}
         <div className="flex flex-wrap gap-2">
           <CapsuleButton variant="primary" onClick={onCommit} disabled={disabled}>Use numbers and continue</CapsuleButton>
           <CapsuleButton variant="quiet" onClick={onAgain} disabled={disabled}>Draw again</CapsuleButton>
@@ -94,6 +101,7 @@ export default function DrawControl({
         <div className="flex flex-wrap items-center gap-3 px-1">
           <span className="font-mono text-[14px] text-fg">Numbers set</span>
           <CapsuleTag tone="turf">Drawn</CapsuleTag>
+          {mode}
           <CapsuleButton variant="ghost" onClick={onReplace} disabled={disabled}>Replace draft draw</CapsuleButton>
         </div>
       </>

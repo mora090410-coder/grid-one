@@ -30,11 +30,10 @@ const ShareModal = React.lazy(() => import('./board/ShareModal'));
 import FindSquaresModal from './board/FindSquaresModal';
 import { calculateWinnerHighlights } from '../utils/winnerLogic';
 import { restoreViewerIdentitySelection, selectViewerIdentity, serializeViewerIdentitySelection } from '../src/features/viewer/identity/viewerIdentityModel';
-import { createCheckoutSession } from '../services/stripe';
 import { Base, CapsuleButton, Eyebrow } from '../src/design/primitives';
 
 // Custom Hooks
-import { usePoolData, INITIAL_GAME } from '../hooks/usePoolData';
+import { usePoolData } from '../hooks/usePoolData';
 import { useLiveScoring } from '../hooks/useLiveScoring';
 import { useAuth } from '../hooks/useAuth';
 import { useBoardActions } from '../hooks/useBoardActions';
@@ -43,24 +42,28 @@ import { useGuestSync } from '../src/features/guest/useGuestSync';
 import type { GuestSnapshot } from '../src/features/guest/guestInviteTypes';
 import { subscribeGuestInvalidations } from '../src/features/guest/guestInviteService';
 
-type BillingSummary = { tier: string; used: number; allowance: number };
 
 const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }) => {
     const { shareCode: routeShareCode, boardId: routeBoardId } = useParams<{ shareCode?: string; boardId?: string }>();
     const searchParams = new URLSearchParams(window.location.search);
     const legacyPoolId = searchParams.get('poolId');
-    const urlPoolId = routeBoardId || routeShareCode || legacyPoolId;
+    const urlPoolId = demoMode ? undefined : (routeBoardId || routeShareCode || legacyPoolId);
     const forceAdmin = searchParams.get('forceAdmin') === 'true';
     const navigate = useNavigate();
 
     // 1. Data Hooks
     const poolData = usePoolData();
     const {
-        game, setGame, board, setBoard, activePoolId, setActivePoolId, shareCode,
+        game: savedGame, setGame, board: savedBoard, setBoard, activePoolId, setActivePoolId, shareCode,
         ownerId, loadingPool, dataReady, loadPoolData, error: poolError, revision,
         isActivated, isLocked, isPublished, isShared, updatedAt, refreshing, refreshError, shareBoard, winnerHistory, pendingMilestones,
         notificationDeliveryIssues, updatePool, updatePayoutDescriptions, updatePublishedOpenSquares, publishPool
     } = poolData;
+
+    // The sample is fully known before the first viewer render. Do not seed
+    // a blank pool in an effect or let a real-board URL influence the sample.
+    const game = demoMode ? demoGame : savedGame;
+    const board = demoMode ? demoBoard : savedBoard;
 
     const auth = useAuth();
     const isOwner = Boolean(auth.user && ownerId && auth.user.id === ownerId);
@@ -72,16 +75,19 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
         loadingPool,
         scoringBoardRef,
         winnerHistory,
-        boardServicesEnabled,
+        !demoMode && boardServicesEnabled,
         pendingMilestones,
     );
     const {
-        liveData,
-        liveStatus,
-        isSynced,
+        liveData: boardLiveData,
+        liveStatus: boardLiveStatus,
+        isSynced: boardIsSynced,
         winnerHistory: liveWinnerHistory,
         pendingMilestones: livePendingMilestones,
     } = liveScoring;
+    const liveData = demoMode ? demoLive : boardLiveData;
+    const liveStatus = demoMode ? 'Sample score' : boardLiveStatus;
+    const isSynced = demoMode || boardIsSynced;
 
     const requiresAuthForRoute = !demoMode && Boolean(
         routeBoardId || forceAdmin || (legacyPoolId && legacyPoolId.length > 8),
@@ -125,7 +131,6 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
     // Owner-only data never loads on a public viewer route.
     const ownerDataPoolId = isCommissionerMode ? activePoolId : null;
     const { entryMetaByIndex, setEntryMetaByIndex, reloadEntries, hasLoadedEntries, isLoading: entriesLoading, error: entriesError } = useContestEntries(ownerDataPoolId);
-    const [billing, setBilling] = useState<BillingSummary | null>(null);
     const [ownedPublicBoardId, setOwnedPublicBoardId] = useState<string | null>(null);
     useEffect(() => {
         let cancelled = false;
@@ -220,53 +225,9 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
 
     // 5. Effects
     useEffect(() => {
-        if (demoMode) {
-            // One sample everywhere: the homepage's Lincoln Softball board.
-            const { retrievedAt: _sampleTime, ...sampleScore } = demoLive;
-            setBoard(demoBoard);
-            setGame({
-                ...INITIAL_GAME,
-                ...demoGame,
-                scoreSnapshot: {
-                    ...sampleScore,
-                    retrievedAt: new Date().toISOString(),
-                    staleAfter: new Date(Date.now() + 3_600_000).toISOString(),
-                    freshness: 'fresh',
-                },
-            });
-        }
-    }, [demoMode, setBoard, setGame]);
-
-    useEffect(() => {
         if (urlPoolId) void loadPoolData(urlPoolId);
     }, [loadPoolData, urlPoolId]);
 
-    useEffect(() => {
-        let cancelled = false;
-        setBilling(null);
-        // The plan summary is an organizer-only fact; public viewers never ask for it.
-        if (!ownerDataPoolId) return;
-        void supabase.auth.getSession().then(async ({ data }) => {
-            const token = data.session?.access_token;
-            if (!token) {
-                if (!cancelled) setBilling(null);
-                return;
-            }
-            const response = await fetch('/api/billing/status', {
-                headers: { Authorization: `Bearer ${token}` },
-                cache: 'no-store',
-            });
-            if (!response.ok) {
-                if (!cancelled) setBilling(null);
-                return;
-            }
-            const result = await response.json() as BillingSummary;
-            if (!cancelled) setBilling(result);
-        }).catch(() => {
-            // The board stays usable when the neutral plan summary is unavailable.
-        });
-        return () => { cancelled = true; };
-    }, [ownerDataPoolId]);
 
     useEffect(() => {
         if (!selectionStorageKey || !dataReady || loadingPool || poolError) return;
@@ -321,7 +282,7 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
     const renderMainContent = (previewMode = false) => (
         <div className="flex-1 min-h-0">
             {isShared && !isPublished && !previewMode ? (
-                <React.Suspense fallback={<FullScreenLoading />}><SalesBoardViewer game={game} board={publicSalesBoard} updatedAt={currentGuestSnapshot?.serverTime ?? updatedAt}
+                <React.Suspense fallback={<FullScreenLoading />}><SalesBoardViewer game={game} board={publicSalesBoard} selectedPlayer={selectedPlayer} updatedAt={currentGuestSnapshot?.serverTime ?? updatedAt}
                     onRefresh={() => guestFeatureAvailable === true ? guestSync.invalidate() : urlPoolId ? void loadPoolData(urlPoolId, { background: true }) : undefined}
                     refreshing={refreshing} error={refreshError ? `Showing the last saved board. ${refreshError}` : null}
                     organizerHref={ownedPublicBoardId ? `/boards/${ownedPublicBoardId}` : undefined}
@@ -350,6 +311,7 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
                         onScenarioFocus={setHighlightedCoords}
                         locked={isLocked}
                         shareCode={routeShareCode || shareCode}
+                        personalShareCode={!previewMode && !demoMode && isPublished ? routeShareCode : null}
                         servicesEnabled={boardServicesEnabled}
                         organizerPreview={previewMode && isOwner}
                         organizerHref={!previewMode && ownedPublicBoardId ? `/boards/${ownedPublicBoardId}` : undefined}
@@ -391,7 +353,6 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
             {/* Demo mode never loads a pool, so loadingPool stays true there */}
             {(demoMode || !loadingPool) && !isCommissionerMode && (
                 <div className="flex-1 flex flex-col relative z-50 w-full max-w-[1440px] mx-auto min-h-0">
-                    {demoMode && <p className="demo-status mx-4 mt-20 font-ui text-sm text-fg-2"><span className="g-pill">Sample board — not a live game</span><br />Sample game · January 18, 2026</p>}
                     {renderMainContent()}
                     {runYourOwn && <aside aria-label="Run your own board" className="mx-4 my-8 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-6">
                         <p className="font-ui text-base text-fg-2">{runYourOwn}</p>
@@ -440,11 +401,6 @@ const BoardViewContent: React.FC<{ demoMode?: boolean }> = ({ demoMode = false }
                         ...current,
                         [meta.cell_index]: meta,
                     }))}
-                    billing={billing}
-                    onCheckout={(tier, organizationName) => {
-                        if (!activePoolId) throw new Error('Save this board before upgrading.');
-                        return createCheckoutSession(activePoolId, tier, organizationName);
-                    }}
                     onApply={(g, b) => { setGame(g); setBoard(b); }}
                     onPublish={handlePublish}
                     onSavePayoutDescriptions={(descriptions) => {

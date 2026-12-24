@@ -7,7 +7,6 @@ import {
   findVisiblePublicBoard,
   publicBoardNotFoundResponse,
 } from '../../_lib/publicBoardVisibility';
-import { hasBoardActivation } from '../../../utils/boardActivation';
 import {
   PayoutDescriptionsValidationError,
   validatePayoutDescriptions,
@@ -160,7 +159,7 @@ export const onRequestGet: PagesFunction = async ({ request, env, params }) => {
     if (ownerId) {
       const { data, error } = await admin
         .from('contests')
-        .select('id, share_code, owner_id, title, status, revision, updated_at, score_test_mode, settings, board_data, payout_descriptions, shared_at, published_at, game_external_id, game_starts_at, side_team_name, side_team_abbr, top_team_name, top_team_abbr, board_activations(id)')
+        .select('id, share_code, owner_id, title, status, revision, updated_at, score_test_mode, settings, board_data, payout_descriptions, shared_at, published_at, game_external_id, game_starts_at, side_team_name, side_team_abbr, top_team_name, top_team_abbr')
         .eq('id', id)
         .eq('owner_id', ownerId)
         .maybeSingle();
@@ -246,7 +245,7 @@ export const onRequestGet: PagesFunction = async ({ request, env, params }) => {
         topAbbr: data.top_team_abbr || data.settings?.topAbbr || null,
         topName: data.top_team_name || data.settings?.topName || null,
         board: data.board_data,
-        is_activated: hasBoardActivation(data.board_activations),
+        is_activated: Boolean(data.published_at),
         locked: Boolean(data.published_at),
         published_at: data.published_at,
         shared_at: data.shared_at,
@@ -449,6 +448,7 @@ export const onRequestPut: PagesFunction = async ({ request, env, params }) => {
       const payoutLabels = currentContest.payout_labels || {};
 
       const seasonYear = currentSeason(env);
+      const sameGame = currentContest.game_external_id === gameExternalId;
       let scheduledGame = storedScheduledGame(currentContest, gameExternalId, seasonYear);
       if (!scheduledGame) {
         try {
@@ -463,6 +463,10 @@ export const onRequestPut: PagesFunction = async ({ request, env, params }) => {
         return jsonResponse({
           error: 'That NFL game could not be verified. Choose a scheduled game and try again.',
         }, 400);
+      }
+
+      if (!sameGame && !currentContest.published_at && scheduledGame.state !== 'pre') {
+        return jsonResponse({ error: 'Choose an upcoming NFL game.' }, 400);
       }
 
       if (currentContest.published_at && matchupDiffers(currentContest, scheduledGame, seasonYear)) {

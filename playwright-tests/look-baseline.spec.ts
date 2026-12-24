@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './helpers/strictApiMocks';
 import {
   boardId, ownerId, scheduledGame,
   installOrganizerSession, installOrganizerSupport, installOrganizerContests,
@@ -27,7 +28,7 @@ async function installBoard(page: Page, phase: Phase, organizer: boolean) {
   const score = published ? {
     leftScore: 21, topScore: 20, period: 4, clock: final ? '0:00' : '2:00',
     state: final ? 'post' : 'in', detail: final ? 'Final' : 'Fourth quarter',
-    isOvertime: false, isManual: true, sourceName: 'Organizer',
+    isOvertime: false, isManual: true, sourceName: 'Organizer entry',
     freshness: 'fresh', retrievedAt: clock.toISOString(),
     quarterScores: { Q1: { left: 7, top: 3 }, Q2: { left: 7, top: 7 }, Q3: { left: 0, top: 3 }, Q4: { left: 7, top: 7 }, OT: { left: 0, top: 0 } },
   } : null;
@@ -41,7 +42,7 @@ async function installBoard(page: Page, phase: Phase, organizer: boolean) {
       leftAxis: digits, topAxis: digits, allocationLabels: Array(100).fill(null),
       isDynamic: false, allowOpenSquares: true,
     },
-    is_activated: phase !== 'draft', is_shared: phase !== 'draft', locked: phase === 'draft',
+    is_activated: phase !== 'draft', is_shared: phase !== 'draft', locked: phase === 'draft' || published,
     shared_at: phase !== 'draft' ? '2026-09-10T17:00:00Z' : null,
     published_at: published ? '2026-09-11T17:00:00Z' : null,
     updated_at: '2026-09-11T17:00:00Z', winner_history: history,
@@ -54,6 +55,7 @@ async function installBoard(page: Page, phase: Phase, organizer: boolean) {
 }
 
 const viewportSizes = [{ width: 390, height: 844 }, { width: 1280, height: 800 }];
+test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile || process.platform !== 'linux', 'Baseline is pinned to desktop Chromium on Linux at explicit viewport sizes');
 test.use({ locale: 'en-US', timezoneId: 'America/Chicago', serviceWorkers: 'block' });
 test.beforeEach(async ({ page, baseURL }) => {
   // Freeze Date while letting normal rendering and layout settle. No production requests.
@@ -61,9 +63,9 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.origin === new URL(baseURL!).origin ? route.continue() : route.abort();
+    return url.origin === new URL(baseURL!).origin ? route.fallback() : route.abort();
   });
-  await page.route('**/api/**', route => route.fulfill({ json: {} }));
+  await page.route('**/api/events', route => route.fulfill({ status: 204 }));
   await page.route('**/api/nfl/games?**', route => route.fulfill({ json: { games: [{ ...scheduledGame, kickoffAt: '2026-09-20T17:00:00.000Z' }] } }));
 });
 
@@ -116,8 +118,8 @@ for (const viewport of viewportSizes) {
       test(`viewer-${phase}`, async ({ page }) => {
         await installBoard(page, phase, false);
         await page.goto(`/b/${code}`);
-        if (phase === 'shared') await expect(page.getByText('Selling squares', { exact: true })).toBeVisible();
-        else if (phase === 'published') await expect(page.getByRole('heading', { name: 'Current score match', exact: true })).toBeVisible();
+        if (phase === 'shared') await expect(page.getByRole('grid', { name: 'Selling squares board, 100 squares' })).toBeVisible();
+        else if (phase === 'published') await expect(page.getByRole('button', { name: 'Find my squares', exact: true }).first()).toBeVisible();
         else await expect(page.getByRole('heading', { name: 'Final record', exact: true })).toBeVisible();
         await capture(page, `viewer-${phase}`);
       });
@@ -128,6 +130,7 @@ for (const viewport of viewportSizes) {
         cells: [{ index: 0, available: true }, { index: 1, available: false }],
       } }));
       await page.goto(`/s/${sellerCode}`);
+      await expect(page.getByRole('heading', { name: 'Pick your squares from Family Alpha' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Square 1, open' })).toBeVisible();
       await capture(page, 'seller');
     });

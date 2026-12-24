@@ -44,12 +44,12 @@ test('phone presents the primary action immediately and pricing within three tho
   await page.goto('/');
   await settle(page);
   const hero = page.getByTestId('homepage-first-viewport');
-  for (const control of [hero.getByRole('heading', { level: 1 }), hero.getByRole('link', { name: 'Create your free board' }), hero.getByText(/First published board free each season/)]) {
+  for (const control of [hero.getByRole('heading', { level: 1 }), hero.getByRole('link', { name: 'Create your free board' }), hero.getByText(/Free to create, share and publish/)]) {
     const box = await control.boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   }
-  const pricing = page.getByRole('heading', { name: 'Your first board is free.' });
+  const pricing = page.getByRole('heading', { name: 'GridOne is completely free.' });
   expect(await pricing.evaluate(element => element.getBoundingClientRect().top + scrollY)).toBeLessThan(3000);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(5000);
   await expect(page.getByRole('region', { name: 'Interactive sample board' })).toHaveCount(0);
@@ -113,7 +113,7 @@ test('Game day has keyboard-equivalent square inspection and truthful sample lab
   for (const control of [next, previous]) await expectTarget(control);
   const inspector = region.locator('[aria-live="polite"]');
   await expect(inspector).toContainText('Square 35 · Taylor M.');
-  await expect(inspector).toContainText('KC 7 × PHI 4');
+  await expect(inspector).toContainText('PHI 4 × KC 7');
   await expect(inspector).toContainText('Matching right now.');
   const before = await inspector.innerText();
   await next.focus();
@@ -160,10 +160,14 @@ test('conversion links retain visible keyboard focus', async ({ page, browserNam
 });
 
 test('demo handoff still leads to a personal board preview', async ({ page }) => {
+  // This is a navigation contract; the cinematic motion is tested separately.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  await expect(page.getByTestId('homepage-first-viewport')).toBeVisible();
   await page.getByRole('link', { name: 'Try the demo' }).first().click();
   await expect(page).toHaveURL(/\/demo/);
-  await expect(page.getByTestId('homepage')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Sunday Football Board' })).toBeVisible();
+  await expect(page.getByTestId('homepage')).toBeHidden();
   await expect(page.getByText('Sample board — not a live game', { exact: true })).toBeVisible();
   await expect(page.getByText('This is a sample board. Ready to run yours?')).toBeVisible();
   await page.getByRole('button', { name: 'Create your own board' }).click();
@@ -207,4 +211,33 @@ test('phone hero remains readable without web fonts', async ({ page }) => {
   const box = await action.boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   expect(await overflow(page)).toBe(0);
+});
+
+test('the score-first cinema tells one truthful story and keeps its actions before the art', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await settle(page);
+    const hero = page.getByTestId('homepage-first-viewport');
+    const sample = hero.getByTestId('homepage-sample-score');
+    await expect(sample.getByText('Sample game', { exact: true })).toBeVisible();
+    await expect(hero.getByText('Sample game', { exact: true })).toHaveCount(1);
+    await expect(sample.getByText('KC 17 · PHI 14', { exact: true })).toBeVisible();
+    await expect(sample.getByText('Taylor M. matches now', { exact: true })).toBeVisible();
+    await expect(sample.getByText('PHI 4 × KC 7', { exact: true })).toBeVisible();
+    const create = hero.getByRole('link', { name: 'Create your free board', exact: true });
+    const demo = hero.getByRole('link', { name: 'Try the demo', exact: true });
+    await expect(create).toHaveAttribute('href', '/create');
+    await expect(demo).toHaveAttribute('href', '/demo');
+    for (const link of [create, demo]) {
+      expect((await link.boundingBox())!.y).toBeLessThan((await sample.boundingBox())!.y);
+      await expectTarget(link);
+    }
+    await film(page).getByRole('button', { name: 'Share', exact: true }).click();
+    await expect(sample).not.toContainText('Taylor M. matches now');
+    await film(page).getByRole('button', { name: 'Game day', exact: true }).click();
+    await expect(sample).toContainText('Taylor M. matches now');
+    expect(await overflow(page)).toBe(0);
+  }
 });

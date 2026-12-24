@@ -187,7 +187,7 @@ describe('OrganizerWorkspace island', () => {
   it('warns unpublished organizers when the browser cannot retain a recovery copy', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('storage unavailable'); });
     renderWorkspace({ recoveryKey: 'gridone:draft-recovery:owner-warning:board-warning', onPublish: vi.fn(() => new Promise<string>(() => {})), isPublished: false });
-    openTask('Game & settings');
+    expect(screen.getByRole('link', {name:'My boards'})).toBeVisible();
     const title = screen.getByRole('textbox', { name: 'Board name' });
     fireEvent.change(title, { target: { value: 'Unacknowledged title' } });
     fireEvent.blur(title);
@@ -417,7 +417,7 @@ describe('OrganizerWorkspace publish', () => {
     });
     renderWorkspace({ board: drawnBoard(100), onPublish: onPublish as any });
 
-    fireEvent.click(screen.getByRole('button', { name: `Square 1, assigned to ${NAMES[0]}` }));
+    fireEvent.click(screen.getByLabelText(`Square 1, assigned to ${NAMES[0]}`, { selector: 'button' }));
     fireEvent.change(screen.getByLabelText('Name on the board'), { target: { value: 'Dana P.' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -425,7 +425,7 @@ describe('OrganizerWorkspace publish', () => {
 
     await openPublishSheet();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Publish viewer link' }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Publish viewer link' })).getByRole('button', { name: 'Publish viewer link' }));
     });
 
     expect(await screen.findByText('Publish blocked. Reload or save the latest clean draft before publishing.')).toBeInTheDocument();
@@ -484,7 +484,7 @@ describe('OrganizerWorkspace publish', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the plan sheet when the account is out of published boards', async () => {
+  it('does not offer checkout when an old server returns a commercial error', async () => {
     (global.fetch as any).mockResolvedValue({
       ok: false,
       status: 402,
@@ -497,8 +497,8 @@ describe('OrganizerWorkspace publish', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Publish viewer link' }));
     });
 
-    expect(await screen.findByRole('heading', { name: 'Choose a plan' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue to \$9\.99 checkout/ })).toBeInTheDocument();
+    expect((await screen.findAllByText('Publication is temporarily unavailable. Try again.')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { name: 'Choose a plan' })).not.toBeInTheDocument();
   });
 
   it('keeps the published sheet on screen through a reload that flips isPublished', async () => {
@@ -545,7 +545,7 @@ describe('OrganizerWorkspace publish', () => {
     fireEvent.blur(screen.getByLabelText('Board name'));
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Publish viewer link' }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Publish viewer link' })).getByRole('button', { name: 'Publish viewer link' }));
     });
     expect(onPublish).toHaveBeenCalledTimes(1);
     expect(global.fetch).not.toHaveBeenCalled();
@@ -738,6 +738,18 @@ describe('OrganizerWorkspace published boards', () => {
     expect(screen.getByRole('button', { name: `Square 1, assigned to ${NAMES[0]}` })).toBeInTheDocument();
   });
 
+  it('locks displayed names at kickoff but preserves private payment notes', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-13T17:00:00Z'));
+    renderPublished();
+    fireEvent.click(screen.getByRole('button', {name: /Square 1, assigned/}));
+    expect(screen.getByLabelText('Name on the board')).toHaveAttribute('readonly');
+    expect(screen.getByText('Names are locked at kickoff. You can still update private payment notes.')).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', {name:'Paid'}));
+    await act(async () => { fireEvent.click(screen.getByRole('button', {name:'Save'})); });
+    expect(renamePublishedSquare).not.toHaveBeenCalled();
+    expect(saveEntryMeta).toHaveBeenCalledWith('pool-1',expect.objectContaining({cell_index:0,paid_status:'paid'}));
+  });
+
   it('renames a published square through the audited RPC', async () => {
     renderPublished({ board: drawnBoard(99) });
 
@@ -904,7 +916,7 @@ describe('OrganizerWorkspace range assignment', () => {
     }
     expect(onEntryMetaChange).toHaveBeenCalledTimes(4);
     expect(screen.queryByRole('group', { name: 'Assign selected squares' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Done selecting' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select squares' })).toBeInTheDocument();
   });
 
   it('records the chosen payment state for every square in the block', async () => {
@@ -1088,17 +1100,31 @@ describe('pregame selling', () => {
 
 
 it('blocks sharing while a failed draft save needs recovery', async () => {
-  const onShareBoard = vi.fn(async () => undefined);
-  renderWorkspace({ onShareBoard, onPublish: vi.fn(async () => { throw new Error('offline'); }) });
-  openTask('Game & settings');
-  const title = screen.getByRole('textbox', { name: 'Board name' });
-  fireEvent.change(title, { target: { value: 'New name' } });
-  fireEvent.blur(title);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument());
-  openSharing();
-  expect(screen.getByRole('button', { name: 'Share while selling' })).toBeDisabled();
-  expect(onShareBoard).not.toHaveBeenCalled();
+  vi.useFakeTimers();
+  try {
+    const onShareBoard = vi.fn(async () => undefined);
+    const onPublish = vi.fn().mockRejectedValueOnce(new Error('offline'));
+    renderWorkspace({ onShareBoard, onPublish });
+    openTask('Game & settings');
+    const title = screen.getByRole('textbox', { name: 'Board name' });
+    fireEvent.change(title, { target: { value: 'New name' } });
+    fireEvent.blur(title);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+
+    expect(onPublish).toHaveBeenCalledOnce();
+    expect(onPublish.mock.calls[0]?.[0]).toMatchObject({ game: { title: 'New name' } });
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    openSharing();
+    expect(screen.getByRole('button', { name: 'Share while selling' })).toBeDisabled();
+    expect(onShareBoard).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
+
 
 it('shows sharing errors in the dialog and allows retry without leaving the workspace', async () => {
   const onShareBoard = vi.fn().mockRejectedValueOnce(new Error('Connection lost. Try again.')).mockResolvedValueOnce(undefined);
@@ -1153,13 +1179,14 @@ it('allocates a block and preserves its original responsibility when display nam
   const { onApply } = renderWorkspace();
   expect(screen.queryByRole('textbox', { name: 'Paste names' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', {name: 'Select squares'}));
-  fireEvent.click(screen.getByRole('button', {name: 'Square 1, unassigned'}));
-  fireEvent.click(screen.getByRole('button', {name: 'Square 2, unassigned'}));
+  fireEvent.click(screen.getByLabelText('Square 1, unassigned', { selector: 'button' }));
+  fireEvent.click(screen.getByLabelText('Square 2, unassigned', { selector: 'button' }));
   fireEvent.change(screen.getByLabelText('Name for these squares'), {target: {value: 'Mora family'}});
   await act(async () => { fireEvent.click(screen.getByRole('button', {name: 'Apply to 2'})); });
   await waitFor(() => expect(lastBoard(onApply).allocationLabels?.[0]).toBe('Mora family'));
   expect(lastBoard(onApply).squares[0]).toEqual(['Mora family']);
-  fireEvent.click(screen.getByRole('button', {name: 'Square 1, assigned to Mora family, allocated to Mora family'}));
+  fireEvent.click(screen.getByRole('button', { name: 'Select squares' }));
+  fireEvent.click(screen.getByLabelText('Square 1, assigned to Mora family, allocated to Mora family', { selector: 'button' }));
   fireEvent.change(screen.getByLabelText('Name for these squares'), {target: {value: 'Mike M'}});
   await act(async () => { fireEvent.click(screen.getByRole('button', {name: 'Apply to 1'})); });
   await waitFor(() => expect(lastBoard(onApply).squares[0]).toEqual(['Mike M']));
@@ -1212,12 +1239,17 @@ it('retains payout input after an endpoint failure and retries without a draft P
   const { onPublish } = renderWorkspace({ onSavePayoutDescriptions: patch });
   openTask('Payout rules');
   fireEvent.change(screen.getByLabelText('Q1'), { target: { value: '$100' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save payout rules' }));
-  await screen.findByText('Save failed. Try again.');
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save payout rules' })); });
+  const dialog = screen.getByRole('dialog', { name: 'Payout rules' });
+  expect(within(dialog).getByText('Save failed. Try again.')).toBeVisible();
+  expect(screen.getByText('Prize notes were not saved. Try again.')).toBeInTheDocument();
   expect(screen.getByLabelText('Q1')).toHaveValue('$100');
-  fireEvent.click(screen.getByRole('button', { name: 'Save payout rules' }));
-  await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
-  await waitFor(() => expect(screen.queryByText('Save failed. Try again.')).not.toBeInTheDocument());
+  expect(patch).toHaveBeenCalledTimes(1);
+  await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Save payout rules' })); });
+  expect(patch).toHaveBeenCalledTimes(2);
+  expect(within(dialog).getByText('Saved')).toBeVisible();
+  expect(within(dialog).queryByText('Save failed. Try again.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Prize notes were not saved. Try again.')).not.toBeInTheDocument();
   expect(onPublish).not.toHaveBeenCalled();
 });
 
@@ -1241,7 +1273,7 @@ it('saves unsaved payout rules before preview and blocks preview when that save 
   expect(screen.getByText('Unsaved payout rules')).toBeInTheDocument();
   closeTask();
   fireEvent.click(screen.getByRole('button', { name: 'Next: Preview and publish' }));
-  await screen.findByText('Save failed. Try again.');
+  await screen.findByText('Prize notes were not saved. Try again.');
   expect(screen.queryByRole('dialog', { name: 'Private preview — sharing is off' })).not.toBeInTheDocument();
   closeTask();
   fireEvent.click(screen.getByRole('button', { name: 'Next: Preview and publish' }));

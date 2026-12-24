@@ -154,7 +154,7 @@ export const ScheduledGamePicker: React.FC<ScheduledGamePickerProps> = ({
                 </p>
                 <p className="font-ui text-[14px] text-fg-2">
                     {scope === 'completed'
-                        ? 'There are no recent final games available for score testing.'
+                        ? 'No recent completed games are available to replay.'
                         : 'The next NFL schedule has not been posted yet. Try again when games are announced.'}
                 </p>
             </div>

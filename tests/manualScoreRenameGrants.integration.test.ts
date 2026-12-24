@@ -175,7 +175,10 @@ const insertContest = async (
   `);
 };
 
+const mainBoard = {...publicBoard, squares: names.map((cell,index)=>index===0?['Sam Whitfield']:index===10?['Only Ten']:cell)};
+
 const publish = async (id: string) => {
+  const projection = id === MAIN_ID ? mainBoard : publicBoard;
   await executeSql(`
     SET ROLE service_role;
     SELECT public.gridone_publish_board(
@@ -184,8 +187,8 @@ const publish = async (id: string) => {
       (SELECT revision FROM public.contests WHERE id = '${id}'::uuid)::bigint,
       ${SIDE_AXIS},
       ${TOP_AXIS},
-      ${sqlText(JSON.stringify(names))}::jsonb,
-      ${sqlText(JSON.stringify(publicBoard))}::jsonb,
+      ${sqlText(JSON.stringify(projection.squares))}::jsonb,
+      ${sqlText(JSON.stringify(projection))}::jsonb,
       ${sqlText(JSON.stringify({
         sideTeamName: 'Chicago Bears',
         sideTeamAbbr: 'CHI',
@@ -256,7 +259,7 @@ describe.sequential('manual scores, published renames, and function grants', () 
         '${ENTITLEMENT_ID}'::uuid, '${OWNER_ID}'::uuid, 2026, 'active', 20, 7900, 'usd'
       );
     `);
-    await insertContest(MAIN_ID, 'SCAR2345', 'Score board', PAST_KICKOFF);
+    await insertContest(MAIN_ID, 'SCAR2345', 'Score board', PAST_KICKOFF, mainBoard);
     await insertContest(FUTURE_ID, 'FUTUR234', 'Future board', FUTURE_KICKOFF);
     await insertContest(BLANK_ID, 'BLANK234', 'Blank quarters', PAST_KICKOFF);
     await insertContest(ZERO_ID, 'ZERR2345', 'Zero quarters', PAST_KICKOFF);
@@ -341,11 +344,12 @@ describe.sequential('manual scores, published renames, and function grants', () 
   });
 
   it('lets an organizer edit a draft and keeps a stranger out', async () => {
-    const draftId = (await queryScalar(asUser(OWNER_ID, `
-      INSERT INTO public.contests (owner_id, title)
+    await expect(executeSql(asUser(OWNER_ID,`INSERT INTO public.contests(owner_id,title) VALUES('${OWNER_ID}','Direct create');`))).rejects.toThrow(/permission denied/i);
+    const draftId = (await queryScalar(`
+      SET ROLE service_role; INSERT INTO public.contests (owner_id, title)
       VALUES ('${OWNER_ID}'::uuid, 'Draft board')
       RETURNING id::text;
-    `))).split('\n').at(-1);
+    `)).split('\n').at(-1);
     await executeSql(asUser(OWNER_ID, `
       UPDATE public.contests SET board_data = '{"squares":[["Buyer"]]}'::jsonb WHERE id = '${draftId}'::uuid;
     `));
@@ -392,72 +396,17 @@ describe.sequential('manual scores, published renames, and function grants', () 
     `)).toBe('7-3');
   });
 
-  it('updates winner records when a square is renamed before the quarter resolves', async () => {
-    await executeSql(asUser(OWNER_ID, `
-      SELECT public.gridone_rename_published_square('${MAIN_ID}'::uuid, 0, 'Sam Whitfield');
-    `));
-    expect(await queryScalar(`
-      SELECT p.display_name
-      FROM public.square_assignments a
-      JOIN public.contest_participants p ON p.id = a.participant_id
-      WHERE a.contest_id = '${MAIN_ID}'::uuid AND a.cell_index = 0
-    `)).toBe('Sam Whitfield');
-    expect(await queryScalar(`
-      SELECT board -> 'squares' -> 0 ->> 0
-      FROM public.public_board_snapshots WHERE contest_id = '${MAIN_ID}'::uuid
-    `)).toBe('Sam Whitfield');
-    expect(await queryScalar(`
-      SELECT EXISTS (
-        SELECT 1 FROM jsonb_array_elements(
-          (SELECT board -> 'participants' FROM public.public_board_snapshots WHERE contest_id = '${MAIN_ID}'::uuid)
-        ) participant
-        WHERE participant ->> 'displayName' = 'Sam Whitfield'
-      )
-    `)).toBe('t');
-
-    await commitScore(MAIN_ID, 'in', 2, 0, 9, {
-      Q1: entered(0, 9), Q2: entered(0, 0), Q3: entered(0, 0), Q4: entered(0, 0), OT: entered(0, 0),
-    });
-    expect(await winnerName(MAIN_ID, 'Q1')).toBe('Sam Whitfield');
-    expect(await queryScalar(`
-      SELECT winner_history -> 0 ->> 'participantName'
-      FROM public.public_board_snapshots WHERE contest_id = '${MAIN_ID}'::uuid
-    `)).toBe('Sam Whitfield');
-  });
-
-  it('freezes a square that already has a published result and still allows other squares', async () => {
-    await expect(executeSql(asUser(OWNER_ID, `
-      SELECT public.gridone_rename_published_square('${MAIN_ID}'::uuid, 0, 'Locked Out');
-    `))).rejects.toThrow(/name is locked/i);
-    expect(await winnerName(MAIN_ID, 'Q1')).toBe('Sam Whitfield');
-    expect(await queryScalar(`
-      SELECT board_data -> 'squares' -> 0 ->> 0 FROM public.contests WHERE id = '${MAIN_ID}'::uuid
-    `)).toBe('Sam Whitfield');
-
-    await executeSql(asUser(OWNER_ID, `
-      SELECT public.gridone_rename_published_square('${MAIN_ID}'::uuid, 12, 'Dana Reyes');
-    `));
-    expect(await queryScalar(`
-      SELECT board -> 'squares' -> 12 ->> 0
-      FROM public.public_board_snapshots WHERE contest_id = '${MAIN_ID}'::uuid
-    `)).toBe('Dana Reyes');
-    expect(await winnerName(MAIN_ID, 'Q1')).toBe('Sam Whitfield');
-
-    await executeSql(asUser(OWNER_ID, `
-      SELECT public.gridone_rename_published_square('${MAIN_ID}'::uuid, 10, 'Only Ten');
-    `));
-    expect(await queryScalar(`
-      SELECT p.display_name
-      FROM public.square_assignments a
-      JOIN public.contest_participants p ON p.id = a.participant_id
-      WHERE a.contest_id = '${MAIN_ID}'::uuid AND a.cell_index = 11
-    `)).toBe('Twin Buyer');
-    expect(await queryScalar(`
-      SELECT p.display_name
-      FROM public.square_assignments a
-      JOIN public.contest_participants p ON p.id = a.participant_id
-      WHERE a.contest_id = '${MAIN_ID}'::uuid AND a.cell_index = 10
-    `)).toBe('Only Ten');
+  it('allows pre-kickoff name corrections while freezing every published name after kickoff', async () => {
+    await executeSql(asUser(OWNER_ID, `SELECT public.gridone_rename_published_square('${FUTURE_ID}'::uuid, 0, 'Sam Whitfield');`));
+    expect(await queryScalar(`SELECT board->'squares'->0->>0 FROM public_board_snapshots WHERE contest_id='${FUTURE_ID}'`)).toBe('Sam Whitfield');
+    await executeSql(asUser(OWNER_ID, `SELECT public.gridone_rename_published_square('${FUTURE_ID}'::uuid, 10, 'Only Ten');`));
+    expect(await queryScalar(`SELECT board->'squares'->11->>0 FROM public_board_snapshots WHERE contest_id='${FUTURE_ID}'`)).toBe('Twin Buyer');
+    expect(await queryScalar(`SELECT board->'squares'->10->>0 FROM public_board_snapshots WHERE contest_id='${FUTURE_ID}'`)).toBe('Only Ten');
+    for (const cell of [0,12]) await expect(executeSql(asUser(OWNER_ID,`SELECT public.gridone_rename_published_square('${MAIN_ID}'::uuid,${cell},'Late Buyer');`))).rejects.toThrow(/locked at kickoff/i);
+    await expect(executeSql(asUser(OWNER_ID,`SELECT public.gridone_rename_published_square('${MAIN_ID}'::uuid,0,'');`))).rejects.toThrow(/locked at kickoff/i);
+    await commitScore(MAIN_ID, 'in', 2, 0, 9, { Q1: entered(0,9), Q2: entered(0,0), Q3: entered(0,0), Q4: entered(0,0), OT: entered(0,0) });
+    expect(await winnerName(MAIN_ID,'Q1')).toBe('Sam Whitfield');
+    expect(await queryScalar(`SELECT winner_history->0->>'participantName' FROM public_board_snapshots WHERE contest_id='${MAIN_ID}'`)).toBe('Sam Whitfield');
   });
 
   it('can correct a result without queueing email, and the seven-argument call still does', async () => {
