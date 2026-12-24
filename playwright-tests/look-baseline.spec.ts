@@ -42,12 +42,16 @@ async function installBoard(page: Page, phase: Phase, organizer: boolean) {
       leftAxis: digits, topAxis: digits, allocationLabels: Array(100).fill(null),
       isDynamic: false, allowOpenSquares: true,
     },
-    is_activated: phase !== 'draft', is_shared: phase !== 'draft', locked: phase === 'draft' || published,
+    is_activated: phase !== 'draft', is_shared: phase !== 'draft', locked: phase === 'draft',
     shared_at: phase !== 'draft' ? '2026-09-10T17:00:00Z' : null,
     published_at: published ? '2026-09-11T17:00:00Z' : null,
     updated_at: '2026-09-11T17:00:00Z', winner_history: history,
     pending_milestones: [], notification_delivery_issues: [], payoutDescriptions: {}, score,
   };
+  if (!organizer && phase === 'shared') {
+    // Guest claims are not enabled for this seller-link rehearsal board.
+    await page.route(`**/api/pools/${boardId}/guest-state`, route => route.fulfill({ status: 404, json: { error: 'Guest claiming is not enabled' } }));
+  }
   const ref = organizer ? boardId : code;
   await page.route(`**/api/pools/${ref}`, route => route.fulfill({ json: row }));
   await page.route(`**/api/pools/${ref}/score`, route =>
@@ -84,7 +88,7 @@ for (const viewport of viewportSizes) {
       ['homepage', '/', 'Your team. One board. Less chasing.'],
       ['create-logged-out', '/create', 'Start with your team.'],
       ['login', '/login', 'Welcome back'],
-      ['articles', '/articles', /.+/],
+      ['articles', '/articles', 'Football squares guides for organizers'],
       ['not-found', '/missing-c0-baseline', 'This link does not point to a page.'],
     ] as const) {
       test(name, async ({ page }) => {
@@ -110,6 +114,11 @@ for (const viewport of viewportSizes) {
         await expect(workspace).toBeVisible();
         if (phase === 'draft') await expect(workspace.getByRole('region', { name: 'Board', exact: true })).toBeVisible();
         if (phase === 'shared') await expect(page.getByRole('region', { name: 'Organizer status' }).getByText('Shared · numbers not drawn', { exact: true })).toBeVisible();
+        if (phase === 'published' || phase === 'final') {
+          const overview = workspace.locator('[aria-label="Game day overview"]');
+          await expect(overview).toContainText('DAL 21 · WAS 20');
+          await expect(overview.getByRole('button', { name: 'Milestone results' })).toBeVisible();
+        }
         if (phase === 'final') await expect(workspace.getByText('Final record', { exact: true }).first()).toBeVisible();
         await capture(page, `organizer-${phase}`);
       });
@@ -119,7 +128,12 @@ for (const viewport of viewportSizes) {
         await installBoard(page, phase, false);
         await page.goto(`/b/${code}`);
         if (phase === 'shared') await expect(page.getByRole('grid', { name: 'Selling squares board, 100 squares' })).toBeVisible();
-        else if (phase === 'published') await expect(page.getByRole('button', { name: 'Find my squares', exact: true }).first()).toBeVisible();
+        else if (phase === 'published') {
+          const viewer = page.getByRole('main', { name: `${title} viewer` });
+          await expect(viewer.getByRole('button', { name: 'Find my squares', exact: true }).first()).toBeVisible();
+          await expect(viewer.getByRole('grid', { name: /Football squares board/i })).toBeVisible();
+          await expect(viewer.getByRole('status').filter({ hasText: 'Manual score' })).toBeVisible();
+        }
         else await expect(page.getByRole('heading', { name: 'Final record', exact: true })).toBeVisible();
         await capture(page, `viewer-${phase}`);
       });
