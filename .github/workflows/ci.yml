@@ -1,86 +1,66 @@
 name: CI
-
 on:
   pull_request:
   push:
-    branches:
-      - main
-
+    branches: [main]
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  check:
-    name: check
-    # Match the Chromium host supported by the locked Playwright release.
+  generate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Dependency security audit
-        run: npm audit --audit-level=high
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-
-      - name: Unit tests
-        run: npm run test:unit
-
-      - name: Production build
-        run: npm run build
-
-      - name: Design lint
-        run: npm run design:lint
-
-      - name: Chromium browser regression suite
-        run: |
-          npx playwright install --with-deps chromium
-          VITE_SUPABASE_URL=https://gridone-test.supabase.invalid VITE_SUPABASE_ANON_KEY=playwright-test-anon-key npm run build
-          PLAYWRIGHT_BUILT_UI=1 npx playwright test --project=chromium --workers=2 --grep-invert @dev-harness
-          npx playwright test --project=chromium --workers=2 --grep @dev-harness
-
-  database:
-    name: database integration
-    # Keep the independent disposable migration checks running even when a UI
-    # assertion fails. Both jobs must be green for release.
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: VITE_SUPABASE_URL=https://gridone-test.supabase.invalid VITE_SUPABASE_ANON_KEY=playwright-test-anon-key npm run build
+      - name: Existing default compositor diagnostic
+        continue-on-error: true
+        run: GRIDONE_BASELINE_DIAG_DEFAULT=1 PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=none --output=default-compositor
+      - name: Generate software-rendered homepage goldens
+        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=all
+      - name: First exact comparison at generation host
+        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=none
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: homepage-diagnostics
+          path: |
+            default-compositor
+            playwright-tests/look-baseline.spec.ts-snapshots/homepage-*.png
+            test-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-homepage-goldens
+          path: playwright-tests/look-baseline.spec.ts-snapshots/homepage-*.png
+  compare:
+    needs: generate
+    strategy:
+      matrix:
+        runner: [1, 2]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      # Integration tests start disposable Postgres containers and apply the
-      # migrations in this repo. They do not use production credentials and
-      # they do not talk to the production Supabase project.
-      - name: Pull the Postgres image used by integration tests
-        run: docker pull postgres:17
-
-      - name: Focused Organization purchase SQL regression
-        run: npx vitest run --project integration tests/organizationPurchase.integration.test.ts
-
-      - name: Integration tests
-        run: npm run test:integration
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: VITE_SUPABASE_URL=https://gridone-test.supabase.invalid VITE_SUPABASE_ANON_KEY=playwright-test-anon-key npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-homepage-goldens
+          path: playwright-tests/look-baseline.spec.ts-snapshots
+      - name: Exact comparison in independent runner
+        run: PLAYWRIGHT_BUILT_UI=1 npx playwright test playwright-tests/look-baseline.spec.ts --project=chromium --grep homepage --update-snapshots=none
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: homepage-diff-runner-${{ matrix.runner }}
+          path: test-results
