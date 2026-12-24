@@ -27,7 +27,7 @@ for (const viewport of viewportSizes) {
   const size = `${viewport.width}x${viewport.height}`;
   test.describe(size, () => {
     test.use({ viewport });
-    test('homepage', async ({ page }) => {
+    test('homepage', async ({ page }, testInfo) => {
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1, name: 'Your team. One board. Less chasing.' })).toBeVisible();
       const hero = page.getByTestId('homepage-first-viewport');
@@ -36,6 +36,7 @@ for (const viewport of viewportSizes) {
       await expect(hero.locator('.cine-static-board')).toBeVisible();
       await expect(hero.locator('.cine-canvas')).toBeHidden();
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.screenshot({ path: testInfo.outputPath(`observed-${size}.png`), animations: 'disabled', caret: 'hide', scale: 'css' });
       await expect(page).toHaveScreenshot(`homepage-${size}.png`, {
         animations: 'disabled', caret: 'hide', scale: 'css',
         threshold: 0, maxDiffPixels: 0,
