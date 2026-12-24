@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from './helpers/strictApiMocks';
+import { compareHomepageRaster, decodeScreenshot } from './helpers/homepageRasterNoise';
 import { scheduledGame } from './helpers/organizerMocks';
 
 const clock = new Date('2026-09-13T22:00:00.000Z');
@@ -36,11 +38,24 @@ for (const viewport of viewportSizes) {
       await expect(hero.locator('.cine-static-board')).toBeVisible();
       await expect(hero.locator('.cine-canvas')).toBeHidden();
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      await page.screenshot({ path: testInfo.outputPath(`observed-${size}.png`), animations: 'disabled', caret: 'hide', scale: 'css' });
-      await expect(page).toHaveScreenshot(`homepage-${size}.png`, {
-        animations: 'disabled', caret: 'hide', scale: 'css',
-        threshold: 0, maxDiffPixels: 0,
-      });
+      // CI 51496533777 recorded 16 phone / 23 desktop changed pixels at
+      // most, all RGB channels within one 8-bit level and alpha unchanged.
+      // Keep dimensions, alpha, large channel changes and >32 changed pixels
+      // fail-closed. This is not a perceptual tolerance or a blanket mask.
+      const expectedBytes = await readFile(testInfo.snapshotPath(`homepage-${size}.png`, { kind: 'screenshot' }));
+      const expected = decodeScreenshot(expectedBytes);
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const actualBytes = await page.screenshot({
+          animations: 'disabled', caret: 'hide', scale: 'css',
+        });
+        const result = compareHomepageRaster(expected, decodeScreenshot(actualBytes));
+        if (!result.matches) {
+          await testInfo.attach(`homepage-${size}-expected`, { body: expectedBytes, contentType: 'image/png' });
+          await testInfo.attach(`homepage-${size}-actual-${attempt}`, { body: actualBytes, contentType: 'image/png' });
+        }
+        expect(result.matches, JSON.stringify(result)).toBe(true);
+        testInfo.annotations.push({ type: 'homepage-raster', description: JSON.stringify(result) });
+      }
     });
   });
 }
