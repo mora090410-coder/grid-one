@@ -4,7 +4,7 @@ import { scheduledGame } from './helpers/organizerMocks';
 const clock = new Date('2026-09-13T22:00:00.000Z');
 // Static CSS 3D board art still passes through Chromium's compositor.
 // Pin software rasterization and generic Skia CPU paths across CI hosts.
-test.use({ launchOptions: { args: process.env.GRIDONE_BASELINE_DIAG_DEFAULT ? [] : [
+test.use({ launchOptions: { args: [
   '--disable-gpu', '--disable-gpu-compositing', '--disable-skia-runtime-opts',
 ] } });
 const viewportSizes = [{ width: 390, height: 844 }, { width: 1280, height: 800 }];
